@@ -56,7 +56,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await botao("Criar conta").click();
       await campo("E-mail").fill(email);
       await campo("Senha").fill("123");
-      await p.locator("form").getByRole("button").click();
+      await botao("Criar conta").click();
       await p.locator(".erro", { hasText: "8 caracteres" }).waitFor();
     });
     await passo("criar conta e confecção", async () => {
