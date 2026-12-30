@@ -1,37 +1,57 @@
 # Remessa
 
-Controle de remessas e acerto entre confecções e facções: quantas peças saíram, quantas voltaram e quanto pagar.
+Controle de remessas e acerto com facções: quantas peças saíram, quantas voltaram e quanto pagar.
 
-> **Situação:** protótipo clicável do lado da confecção, com dados fictícios. A ideia ainda não foi validada com clientes.
+> **Situação:** versão simples, usada só pela confecção, funcionando no computador de desenvolvimento. Ainda não está publicada, e a ideia ainda não foi validada com clientes.
 
-## Como deve funcionar
+## Como funciona
 
-1. A confecção cadastra um lote e envia parte dele (a remessa) a uma facção.
-2. A facção recebe um link e confirma a quantidade, sem criar conta.
-3. A confecção registra as peças que voltam, boas ou com defeito.
-4. Ao encerrar a remessa, o sistema calcula as peças faltantes e o valor do acerto.
+1. A confecção cadastra a facção e o lote cortado.
+2. Cria a remessa, com quantidade, preço por peça e data de entrega.
+3. Registra as peças que voltam, boas ou com defeito.
+4. Encerra a remessa. O que não voltou vira faltante.
+5. Gera o acerto, que soma só as peças boas, e marca como pago.
 
-## Tecnologia prevista
+## Pastas
 
-- React, Vite e TypeScript, como PWA
-- Supabase: PostgreSQL com isolamento por empresa (RLS), login e Edge Functions
-
-## Protótipo
-
-Abra `prototipo/index.html` no navegador. Não precisa instalar nada, e os dados ficam só no aparelho.
-
-Esta versão cobre só a confecção: facções, lotes, remessas, retornos, encerramento e acerto. Ficam de fora o link da facção, o login e o banco de dados.
-
-| Arquivo | Conteúdo |
+| Pasta | Conteúdo |
 | --- | --- |
-| `prototipo/regras.js` | Regras de saldo, retorno e acerto, sem depender da tela |
-| `prototipo/telas.js` | Telas e formulários |
-| `testes/regras.test.js` | Testes das regras |
-| `testes/fluxo.js` | Fluxo completo no navegador, em 360 px |
+| `app` | Aplicativo em React, Vite e TypeScript |
+| `supabase` | Banco de dados: tabelas, isolamento por empresa e regras |
+| `testes` | Testes do banco, do aplicativo e do protótipo |
+| `prototipo` | Protótipo sem login, para mostrar em entrevistas. Abra `index.html` no navegador |
+
+As regras de saldo, retorno e acerto ficam em funções do banco. O aplicativo não escreve direto em remessas, retornos nem acertos.
+
+## Rodar
+
+Precisa de Node 22 ou mais novo e do Docker.
 
 ```sh
-node --test testes/regras.test.js
-node testes/fluxo.js
+npx supabase start
+cp app/.env.example app/.env.local
+cd app
+npm install
+npm run dev
 ```
 
-O segundo teste precisa do [Playwright](https://playwright.dev/).
+O primeiro comando mostra a `PUBLISHABLE_KEY`. Cole em `app/.env.local` antes de abrir http://localhost:5173.
+
+## Testar
+
+Com o Supabase local e o aplicativo no ar:
+
+```sh
+export API_URL=http://127.0.0.1:54321 PUBLISHABLE_KEY=... SECRET_KEY=...
+node --test testes/banco.test.js
+node testes/app.js
+```
+
+`testes/app.js` precisa do [Playwright](https://playwright.dev/). Os testes do protótipo são `testes/regras.test.js` e `testes/fluxo.js`.
+
+## Falta
+
+- Publicar o Supabase e o aplicativo
+- Configurar o envio de e-mail para confirmar conta e entrar por link
+- Abrir sem internet
+- Convidar operador pela tela

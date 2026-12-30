@@ -1,0 +1,42 @@
+import { ErroCampo } from "./erros";
+
+export const numero = (n: number) => n.toLocaleString("pt-BR");
+export const pecas = (n: number) => `${numero(n)} ${n === 1 ? "peça" : "peças"}`;
+export const reais = (centavos: number) =>
+  `R$\u00a0${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export function lerInteiro(texto: string, campo: string): number {
+  const limpo = texto.trim();
+  if (limpo === "") return 0;
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(limpo)) throw new ErroCampo("Digite só números inteiros, sem vírgula.", campo);
+  const n = Number(limpo.replaceAll(".", ""));
+  if (n > 1_000_000) throw new ErroCampo("Número alto demais. Confira o valor.", campo);
+  return n;
+}
+
+export function lerPreco(texto: string, campo: string): number {
+  const limpo = texto.replace("R$", "").trim();
+  const milhar = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(limpo);
+  if (!milhar && !/^\d+([.,]\d{1,2})?$/.test(limpo)) throw new ErroCampo("Digite o preço assim: 2,50.", campo);
+  const [inteiro, decimal = ""] = (milhar ? limpo.replaceAll(".", "") : limpo.replace(".", ",")).split(",");
+  const centavos = Number(inteiro) * 100 + Number(decimal.padEnd(2, "0"));
+  if (centavos > 10_000_000) throw new ErroCampo("Preço alto demais. Confira o valor.", campo);
+  return centavos;
+}
+
+const FUSO = "America/Sao_Paulo";
+export const hoje = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const dataCurta = (data: string) =>
+  data.split("-").reverse().slice(0, data.slice(0, 4) === hoje().slice(0, 4) ? 2 : 3).join("/");
+export const quando = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+export function prazo(r: { status: string; prazo: string }): string {
+  if (r.status === "encerrada") return "Encerrada";
+  if (r.status === "cancelada") return "Cancelada";
+  const dias = Math.round((Date.parse(r.prazo) - Date.parse(hoje())) / 86_400_000);
+  if (dias < 0) return `${-dias} ${dias === -1 ? "dia" : "dias"} de atraso`;
+  if (dias === 0) return "Entrega hoje";
+  return dias === 1 ? "Entrega amanhã" : `Entrega em ${dias} dias`;
+}

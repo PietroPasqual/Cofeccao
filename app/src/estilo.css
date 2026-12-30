@@ -1,0 +1,146 @@
+:root {
+  --principal: #1f4e79;
+  --principal-forte: #163a5b;
+  --principal-suave: #e3ebf2;
+  --fundo: #f7f7f5;
+  --superficie: #ffffff;
+  --texto: #1c1c1c;
+  --texto-suave: #55585c;
+  --linha: #d5d6d3;
+  --borda-campo: #75797e;
+  --sucesso: #2e7d32;
+  --atraso: #b3261e;
+  --atraso-suave: #fbeceb;
+  --defeito: #8a5300;
+  --sobre-cor: #ffffff;
+  --sombra: rgb(0 0 0 / 0.45);
+  --raio: 8px;
+  --toque: 48px;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0;
+  color-scheme: light;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-x: clip;
+}
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font-size: 1.75rem; line-height: 1.15; }
+h2 { font-size: 1.25rem; line-height: 1.3; }
+h3 { font-size: 1.0625rem; line-height: 1.35; overflow-wrap: anywhere; }
+a { color: var(--principal); }
+#raiz { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.entrar { max-width: 440px; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--principal); outline-offset: 2px; }
+main:focus { outline: none; }
+.largura { width: 100%; max-width: 760px; margin-inline: auto; padding-inline: 16px; }
+.suave { color: var(--texto-suave); }
+.numero { font-variant-numeric: tabular-nums; }
+
+.topo { background: var(--principal); color: var(--sobre-cor); }
+.topo .largura { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.topo a { color: inherit; text-decoration: none; }
+.topo :focus-visible, .faixa :focus-visible { outline-color: var(--sobre-cor); }
+.marca { font-weight: 700; font-size: 1.25rem; padding-block: 8px; }
+nav { display: flex; }
+nav a { display: flex; align-items: center; justify-content: center; min-height: var(--toque); padding-inline: 14px; }
+nav a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px var(--sobre-cor); }
+
+main { flex: 1; }
+.faixa { background: var(--principal); color: var(--sobre-cor); padding-block: 12px 28px; }
+.faixa a { color: inherit; }
+.faixa h1 { overflow-wrap: anywhere; }
+.numeros { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; }
+.numeros > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.numeros dd { font-size: 1.75rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.numeros .destaque { grid-column: 1 / -1; }
+.numeros .destaque dd { font-size: 2.75rem; }
+.conteudo { display: grid; gap: 28px; padding-block: 24px 32px; }
+.bloco { display: grid; gap: 12px; }
+
+button, .botao {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--toque); padding: 10px 18px;
+  border: 1px solid var(--principal); border-radius: var(--raio);
+  background: var(--superficie); color: var(--principal);
+  font: inherit; font-weight: 600; text-align: center; cursor: pointer;
+}
+button:hover { background: var(--principal-suave); }
+button.principal { background: var(--principal); color: var(--sobre-cor); }
+button.principal:hover { background: var(--principal-forte); }
+button.perigo { border-color: var(--atraso); color: var(--atraso); }
+button.perigo:hover { background: var(--atraso-suave); }
+button.texto { border-color: transparent; background: none; padding-inline: 8px; text-decoration: underline; font-weight: 500; }
+button:disabled { opacity: 0.6; cursor: default; }
+.largo { width: 100%; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.filtros button { border-color: var(--borda-campo); color: var(--texto); font-weight: 500; padding-inline: 14px; }
+.filtros button[aria-pressed="true"] { background: var(--principal); border-color: var(--principal); color: var(--sobre-cor); }
+
+.lista { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); }
+.lista > li { padding: 14px 16px; }
+.lista > li + li { border-top: 1px solid var(--linha); }
+.linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.linha > :last-child { flex: none; }
+.lista a.remessa { display: grid; gap: 8px; margin: -14px -16px; padding: 14px 16px; color: inherit; text-decoration: none; border-radius: var(--raio); }
+.lista a.remessa:hover { background: var(--principal-suave); }
+.prazo { font-weight: 600; }
+.prazo.atrasada { color: var(--atraso); }
+.valor { font-weight: 700; font-variant-numeric: tabular-nums; }
+.total { font-size: 1.5rem; }
+.riscado { text-decoration: line-through; }
+
+.pecas { display: flex; height: 14px; gap: 2px; border-radius: 4px; overflow: hidden; }
+.pecas span { flex-basis: 0; }
+.pecas .boas { background: var(--sucesso); }
+.pecas .defeito { background: var(--defeito); }
+.pecas .pendentes { background: var(--linha); }
+.pecas .faltantes { background: repeating-linear-gradient(135deg, var(--atraso) 0 4px, var(--superficie) 4px 7px); }
+.grande .pecas { height: 32px; }
+.contagem { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
+.contagem dd { font-size: 1.5rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.contagem dt::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--cor, transparent); }
+.contagem .boas { --cor: var(--sucesso); }
+.contagem .defeito { --cor: var(--defeito); }
+.contagem .pendentes { --cor: var(--borda-campo); }
+.contagem .faltantes { --cor: var(--atraso); }
+
+.vazio { background: var(--superficie); border: 1px dashed var(--borda-campo); border-radius: var(--raio); padding: 24px 16px; display: grid; gap: 12px; justify-items: start; }
+.rodape { padding-block: 16px calc(72px + 16px); font-size: 0.9375rem; color: var(--texto-suave); border-top: 1px solid var(--linha); }
+.rodape .texto { color: var(--texto-suave); padding-left: 0; margin-right: 12px; }
+
+dialog { width: min(480px, 100%); max-width: 100%; max-height: 100dvh; margin: auto auto 0; padding: 20px 16px 24px; border: 0; border-radius: 16px 16px 0 0; background: var(--superficie); color: inherit; overflow-y: auto; }
+dialog::backdrop { background: var(--sombra); }
+form { display: grid; gap: 16px; }
+.campo { display: grid; gap: 4px; }
+label { font-weight: 600; }
+input, select { width: 100%; min-height: var(--toque); padding: 10px 12px; border: 1px solid var(--borda-campo); border-radius: var(--raio); background: var(--superficie); color: var(--texto); font: inherit; }
+input.contar { font-size: 1.5rem; font-weight: 700; }
+[aria-invalid="true"] { border-color: var(--atraso); border-width: 2px; }
+.erro { color: var(--atraso); font-weight: 600; }
+.par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.aviso {
+  pointer-events: none; position: fixed; inset: auto 16px 80px; margin-inline: auto; width: fit-content; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: var(--raio); background: var(--texto); color: var(--sobre-cor); }
+
+@media (max-width: 639px) {
+  nav { position: fixed; inset: auto 0 0; z-index: 1; background: var(--superficie); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom, 0); }
+  nav a { flex: 1 1 auto; min-height: 56px; padding-inline: 4px; color: var(--texto-suave) !important; font-size: 0.875rem; }
+  nav a[aria-current] { color: var(--principal) !important; box-shadow: inset 0 3px var(--principal); }
+  nav :focus-visible { outline-color: var(--principal) !important; outline-offset: -4px; }
+}
+@media (min-width: 640px) {
+  .numeros { grid-template-columns: minmax(0, 1fr) auto auto; gap: 40px; align-items: end; }
+  .numeros .destaque { grid-column: auto; }
+  .numeros dd { font-size: 2.25rem; }
+  .largo { width: auto; justify-self: start; }
+  .rodape { padding-bottom: 24px; }
+  dialog { margin: auto; border-radius: 16px; padding: 24px; }
+  .aviso { bottom: 24px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pecas span { transition: flex-grow 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+}
+dialog > h2 { margin-bottom: 16px; }

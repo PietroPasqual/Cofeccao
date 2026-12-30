@@ -1,0 +1,11 @@
+{
+  "name": "Remessa",
+  "short_name": "Remessa",
+  "description": "Controle de remessas e acerto com facções",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f5",
+  "theme_color": "#1f4e79",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
