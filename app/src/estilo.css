@@ -10,6 +10,7 @@
   --texto-suave: #47605f;
   --linha: #cfdfdf;
   --borda-campo: #5f7878;
+  --borda-botao: #a3baba;
   --pago: #2f6b1c;
   --atraso: #b3261e;
   --atraso-suave: #fbe9e7;
@@ -79,6 +80,7 @@ main { flex: 1; }
 main:has(.carregando) + .rodape { visibility: hidden; }
 .faixa { padding-top: 28px; }
 .faixa .bloco { gap: 8px; }
+.faixa .bloco:has(> .numeros, > .reserva) { gap: 14px; }
 .cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .numeros { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); }
 .numeros li + li { border-top: 1px solid var(--linha); }
@@ -100,14 +102,15 @@ main:has(.carregando) + .rodape { visibility: hidden; }
 button, .botao {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--toque); padding: 10px 18px;
-  border: var(--contorno); border-radius: var(--raio);
+  border: 1px solid var(--borda-botao); border-radius: var(--raio);
   background: var(--superficie); color: var(--texto);
   font: inherit; font-weight: 600; text-align: center; overflow-wrap: anywhere; cursor: pointer;
 }
-button:hover, .botao:hover { background: var(--principal-suave); }
-.principal { background: var(--destaque); border-color: transparent; font-weight: 700; }
+button:hover, .botao:hover { background: var(--principal-suave); border-color: var(--principal); }
+.principal, .principal:hover { border-color: transparent; }
+.principal { background: var(--destaque); font-weight: 700; }
 .principal:hover { background: var(--destaque-suave); }
-button.perigo { border-color: var(--atraso); color: var(--atraso); }
+button.perigo, button.perigo:hover { border-color: var(--atraso); color: var(--atraso); }
 button.perigo:hover { background: var(--atraso-suave); }
 dialog button.perigo { background: var(--atraso); color: var(--sobre-cor); }
 dialog button.perigo:hover { background: color-mix(in srgb, var(--atraso) 86%, black); }
@@ -143,7 +146,7 @@ kbd { padding: 1px 7px; border: 1px solid var(--borda-campo); border-radius: var
 .linha > :last-child { flex: 0 1 auto; }
 h2[id] { scroll-margin-top: 20px; }
 h3 a, .itens a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--toque); color: var(--principal); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
-h3 a { font-weight: 700; }
+h3 a { font-weight: 700; margin-block: -12px; }
 h3 a svg, .itens a svg { width: 1rem; height: 1rem; stroke-width: 2.5; }
 h3 a:hover, .itens a:hover { color: var(--texto); }
 .lista a.remessa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; margin: -16px; padding: 12px 16px; color: inherit; text-decoration: none; border-radius: var(--raio); }
@@ -155,8 +158,7 @@ h3 a:hover, .itens a:hover { color: var(--texto); }
 .prazo.atrasada, .selo { padding: 1px 8px; border: 1px solid currentColor; border-radius: var(--raio); font-weight: 600; white-space: nowrap; }
 .prazo.atrasada { background: var(--atraso-suave); color: var(--atraso); }
 .faixa .prazo { display: inline-block; margin-right: 10px; white-space: normal; }
-.selo { width: fit-content; }
-.selo.pago { color: var(--pago); }
+.selo { width: fit-content; color: var(--pago); }
 .valor { font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .total { font-size: 1.25rem; }
 .riscado { text-decoration: line-through; }
@@ -218,6 +220,7 @@ form { display: grid; gap: 16px; }
 .campo { display: grid; gap: 6px; align-content: start; }
 label { font-weight: 600; }
 input, select { width: 100%; min-height: 52px; padding: 10px 12px; border: 1px solid var(--borda-campo); border-radius: var(--raio); background: var(--superficie); color: var(--texto); font: inherit; }
+select { appearance: none; padding-right: 40px; background: var(--superficie) url("/seta.svg") right 12px center / 20px no-repeat; text-overflow: ellipsis; }
 input::placeholder { color: var(--borda-campo); opacity: 1; }
 input:focus-visible, select:focus-visible { outline-offset: 0; }
 input.contar { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -239,7 +242,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 .acesso form button { width: 100%; }
 .acesso > .acoes button { flex: 1 1 auto; }
 
-.quadro { width: 100%; border-collapse: collapse; background: var(--superficie); border: 1px solid var(--linha); font-variant-numeric: tabular-nums; }
+.quadro { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: var(--raio); overflow: hidden; background: var(--superficie); border: 1px solid var(--linha); font-variant-numeric: tabular-nums; }
 .quadro th { padding: 0; background: var(--superficie); border-bottom: 1px solid var(--borda-campo); text-align: right; }
 .quadro th button { width: 100%; justify-content: flex-end; padding-inline: 12px; white-space: nowrap; overflow-wrap: normal; border: 0; border-radius: 0; background: none; gap: 4px; }
 .quadro th button:hover { background: var(--principal-suave); }
@@ -251,13 +254,14 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 .quadro td { height: 52px; padding: 4px 12px; border-top: 1px solid var(--linha); text-align: right; white-space: nowrap; }
 .quadro th:first-child button { justify-content: flex-start; padding-left: 16px; }
 .quadro td:first-child { width: 40%; padding: 0; text-align: left; white-space: normal; }
-.quadro a.remessa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 10px 12px 10px 16px; color: inherit; text-decoration: none; }
+.quadro a.remessa { display: grid; padding: 8px 12px 8px 16px; line-height: 1.35; color: inherit; text-decoration: none; }
 .quadro a.remessa:focus-visible { outline-offset: -3px; }
 .quadro th:last-child button { justify-content: flex-start; padding-left: 28px; }
 .quadro td:last-child { padding-left: 28px; text-align: left; }
 .quadro td:last-child .suave { display: inline-block; min-width: 6rem; margin-right: 8px; }
 .quadro td .prazo { display: inline-block; }
 .quadro tbody tr { cursor: pointer; }
+.quadro tbody tr:first-child td { border-top: 0; }
 .quadro tbody tr:hover { background: var(--principal-suave); }
 
 @media (max-width: 639px) {
@@ -323,13 +327,16 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   .exemplo { display: grid; gap: 16px; max-width: 480px; margin-top: 8px; padding: 20px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie); }
   .acesso { align-content: center; padding-block: 64px; }
 }
+.fichas > li > button { width: 100%; }
+.fichas .acoes button { flex: 1 1 auto; }
+.fichas .acoes .principal { flex-basis: 100%; }
 @media (max-width: 639px) {
-  .fichas .acoes button { flex: 1 1 auto; }
-  .fichas .acoes .principal { flex-basis: 100%; }
+  .conteudo .acoes button { flex: 1 1 auto; }
 }
 @media (max-width: 899px) {
   .fora { display: none; }
   .cadastros h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cadastros { gap: 16px; }
   .cadastros .linha:has(> h2) > button { flex: 1 1 auto; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) {
@@ -372,7 +379,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   :root { --fundo: #fff; --texto: #000; --texto-suave: #333; --principal: #000; --margem: 0px; }
   .tarja, .topo, .aviso, .rodape, .ferramentas, .acoes, .volta, .atraso button, button, .botao { display: none; }
   .quadro th button { display: inline-flex; min-height: 0; }
-  .quadro th svg, .numeros svg { display: none; }
+  .quadro th svg, .numeros svg, h3 a svg, .itens a svg { display: none; }
   #raiz, .conteudo, .pilha, section.bloco, .fichas { display: block; }
   .conteudo { padding-block: 16px 0; }
   .conteudo > * + *, .pilha > * + * { margin-top: 24px; }
@@ -381,7 +388,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   .painel, .lista > li, .fio li, .quadro tr { break-inside: avoid; }
   .faixa { padding-top: 0; }
   .numeros { border: 0; }
-  .numeros .alerta, .prazo.atrasada, .selo, .selo.pago { background: none; border-color: currentColor; color: var(--texto); }
+  .numeros .alerta, .prazo.atrasada, .selo { background: none; border-color: currentColor; color: var(--texto); }
   .pecas span, .contagem dt::before { print-color-adjust: exact; }
   .quadro { border: 0; font-size: 0.875rem; }
   .quadro td .prazo, .lista .prazo { padding: 0; border: 0; }

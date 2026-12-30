@@ -14,8 +14,6 @@ function porFaccao<T extends api.Previsto>(lista: T[]) {
   return [...grupos];
 }
 
-const Selo = ({ pago }: { pago: string | null }) => <p className={`selo ${pago ? "pago" : ""}`}>{pago ? `Pago em ${dataCurta(pago)}` : "Falta pagar"}</p>;
-
 const resumo = (nome: string, total: number, itens: api.Remessa[]) =>
   [
     `Acerto: ${nome}`,
@@ -67,7 +65,7 @@ export function Acertos() {
       {lista.map((a) => (
         <li key={a.id} className="bloco">
           <div className="linha"><h3>{a.faccao.nome}</h3><span className="valor total">{reais(a.total_centavos)}</span></div>
-          <Selo pago={a.pago_em} />
+          {a.pago_em && <p className="selo">Pago em {dataCurta(a.pago_em)}</p>}
           <Itens lista={a.itens} />
           <div className="acoes">
             {dono && (a.pago_em
