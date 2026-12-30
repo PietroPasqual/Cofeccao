@@ -95,6 +95,29 @@ test("correção respeita o que voltou e o saldo do lote", () => {
   assert.match(y.eventos.at(-1).texto, /de 200 para 180/);
 });
 
+test("editar lote muda nome e quantidade, sem ficar abaixo do que já saiu", () => {
+  const { e, id, loteId } = base();
+  assert.throws(() => R.editarLote(e, loteId, { modelo: "Camiseta", quantidade: 199 }), /Já saíram 200 peças/);
+  assert.throws(() => R.editarLote(e, loteId, { modelo: " ", quantidade: 500 }), /modelo/);
+  const y = R.editarLote(e, loteId, { modelo: " Camiseta polo ", quantidade: 200 });
+  assert.deepEqual([y.lotes[0].modelo, y.lotes[0].quantidade, R.saldoLote(y, loteId)], ["Camiseta polo", 200, 0]);
+  assert.equal(R.editarLote(R.cancelarRemessa(e, id), loteId, { modelo: "Camiseta", quantidade: 1 }).lotes[0].quantidade, 1);
+});
+
+test("o preço pode ser corrigido até entrar no acerto", () => {
+  const { e, id, faccaoId } = base();
+  const aberta = R.corrigirPreco(volta(e, id, 180), id, "3,00");
+  assert.equal(R.resumo(aberta, id).valorCentavos, 54000);
+  assert.match(aberta.eventos.at(-1).texto, /Preço corrigido de R\$\s2,50 para R\$\s3,00/);
+  assert.equal(R.corrigirPreco(aberta, id, "3,00"), aberta);
+  assert.throws(() => R.corrigirPreco(aberta, id, "abc"), /2,50/);
+  const fim = R.corrigirPreco(R.encerrarRemessa(aberta, id), id, "2,00");
+  const acertada = R.gerarAcerto(fim, faccaoId);
+  assert.equal(acertada.acertos[0].totalCentavos, 36000);
+  assert.throws(() => R.corrigirPreco(acertada, id, "1,00"), /Desfaça o acerto/);
+  assert.throws(() => R.corrigirPreco(R.cancelarRemessa(e, id), id, "1,00"), /cancelada/);
+});
+
 test("cada remessa entra em um só acerto e o pagamento pode ser desfeito", () => {
   const { e, id, faccaoId, dados } = base();
   let x = R.encerrarRemessa(volta(e, id, 100), id);
@@ -186,7 +209,9 @@ test("operação aleatória nunca quebra saldo nem conta de peças", () => {
         () => (sorte(4) ? e : R.encerrarRemessa(e, r.id)),
         () => (e.retornos.length ? R.estornarRetorno(e, e.retornos[sorte(e.retornos.length)].id) : e),
         () => R.gerarAcerto(e, f),
-      ][sorte(7)]();
+        () => R.corrigirPreco(e, r.id, `${sorte(9)},${10 + sorte(89)}`),
+        () => R.editarLote(e, r.loteId, { modelo: "Peça", quantidade: 1 + sorte(600) }),
+      ][sorte(9)]();
     } catch (erro) {
       assert.ok(erro instanceof R.ErroRegra, erro.stack);
       recusas++;

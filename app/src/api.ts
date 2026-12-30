@@ -151,11 +151,13 @@ const criarFaccao = (empresa: string, nome: string, contato: string, chave: stri
 const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<void>(supabase.from("faccoes").update(dados).eq("id", id));
 const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
   rpc("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
+const editarLote = (id: string, modelo: string, quantidade: number) => rpc("editar_lote", { p_lote_id: id, p_modelo: modelo, p_quantidade: quantidade });
 const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
   rpc<string>("criar_remessa", {
     p_faccao_id: d.faccao || null, p_lote_id: d.lote || null, p_quantidade: d.quantidade, p_preco_centavos: d.preco, p_prazo: d.prazo || null, p_chave: d.chave,
   });
 const corrigirQuantidade = (id: string, quantidade: number) => rpc("corrigir_quantidade", { p_remessa_id: id, p_quantidade: quantidade });
+const corrigirPreco = (id: string, preco: number) => rpc("corrigir_preco", { p_remessa_id: id, p_preco_centavos: preco });
 const cancelarRemessa = (id: string) => rpc("cancelar_remessa", { p_remessa_id: id });
 const registrarRetorno = (id: string, boas: number, defeito: number, chave: string) =>
   rpc("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
@@ -166,8 +168,8 @@ const desfazerAcerto = (id: string) => rpc("desfazer_acerto", { p_acerto_id: id 
 const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
 
 const servidor = {
-  painel, previsao, faccoes, lotes, cadastros, remessas, contagens, remessasDe, ultimoPreco, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, criarRemessa,
-  corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, desfazerAcerto, marcarPago,
+  painel, previsao, faccoes, lotes, cadastros, remessas, contagens, remessasDe, ultimoPreco, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, editarLote, criarRemessa,
+  corrigirQuantidade, corrigirPreco, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, desfazerAcerto, marcarPago,
 };
 export type Banco = typeof servidor;
 export let banco: Banco = servidor;

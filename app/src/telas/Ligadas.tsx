@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as api from "../api";
 import { Barra, Carregando, Faixa, Quadro, Voltar, useDados, useSessao } from "../base";
 import { numero, pecas } from "../formato";
-import { EditarFaccao } from "../janelas";
+import { EditarFaccao, EditarLote } from "../janelas";
 
 function Resumo({ lista }: { lista: api.Remessa[] }) {
   const validas = lista.filter((r) => r.status !== "cancelada");
@@ -58,14 +58,16 @@ export function TelaFaccao({ id }: { id: string }) {
 export function TelaLote({ id }: { id: string }) {
   const { membro } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.lotes(membro.empresa_id), "lotes");
+  const [editando, setEditando] = useState(false);
   const l = dados?.find((x) => x.id === id);
   if (dados && !l) return <NaoAchei titulo="Lote não encontrado" para="cadastros/lotes" />;
   return (
     <>
-      <Faixa titulo={l?.modelo ?? "Lote"} antes={<Voltar para="cadastros/lotes" />}>
+      <Faixa titulo={l?.modelo ?? "Lote"} antes={<Voltar para="cadastros/lotes" />} acao={l && <button type="button" onClick={() => setEditando(true)}>Editar lote</button>}>
         <p>{l ? `${pecas(l.quantidade)} no lote, ${numero(l.saldo)} para enviar` : <>&nbsp;</>}</p>
       </Faixa>
       <div className="largura conteudo">{l ? <Ligadas dono="lote_id" id={id} /> : <Carregando erro={erro} tentar={tentar} />}</div>
+      {editando && l && <EditarLote fechar={() => setEditando(false)} l={l} />}
     </>
   );
 }

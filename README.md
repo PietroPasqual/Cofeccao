@@ -12,6 +12,8 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 4. Encerra a remessa. O que não voltou vira faltante.
 5. Gera o acerto, que soma só as peças boas, e marca como pago. Enquanto não estiver pago, o acerto pode ser desfeito.
 
+O lote pode ser editado, mas a quantidade não fica abaixo do que já saiu. O preço da remessa pode ser corrigido até ela entrar em um acerto.
+
 No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos podem ser desligados no rodapé.
 
 ## Pastas
@@ -79,5 +81,4 @@ O botão "Testar sem criar conta" abre o sistema em `/?exemplo` com dados invent
 
 - Abrir sem internet
 - Convidar operador pela tela
-- Corrigir lote cadastrado errado
 - Pedir a exclusão da conta pela tela

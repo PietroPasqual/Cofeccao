@@ -151,10 +151,19 @@ globalThis.Regras = (() => {
     return { ...estado, faccoes: alterar(estado.faccoes, id, { ativa }) };
   }
 
-  function criarLote(estado, { modelo, quantidade }) {
+  function conferirLote({ modelo, quantidade }) {
     const limpo = String(modelo ?? "").trim();
     if (!temLetra(limpo)) falhar("Digite o modelo da peça.", "modelo");
-    return incluir(estado, "lotes", { modelo: limpo, quantidade: lerInteiro(quantidade, "quantidade", { minimo: 1 }) });
+    return { modelo: limpo, quantidade: lerInteiro(quantidade, "quantidade", { minimo: 1 }) };
+  }
+
+  const criarLote = (estado, dados) => incluir(estado, "lotes", conferirLote(dados));
+
+  function editarLote(estado, id, dados) {
+    const novo = conferirLote(dados);
+    const sairam = achar(estado.lotes, id, "Peça do lote").quantidade - saldoLote(estado, id);
+    if (novo.quantidade < sairam) falhar(`${sairam === 1 ? "Já saiu" : "Já saíram"} ${pecas(sairam)} deste lote. Digite esse número ou mais.`, "quantidade");
+    return { ...estado, lotes: alterar(estado.lotes, id, novo) };
   }
 
   function criarRemessa(estado, dados, agora = new Date()) {
@@ -198,6 +207,16 @@ globalThis.Regras = (() => {
     if (quantidade === remessa.quantidade) return estado;
     const novo = { ...estado, remessas: alterar(estado.remessas, id, { quantidade }) };
     return comEvento(novo, id, `Quantidade corrigida de ${remessa.quantidade.toLocaleString("pt-BR")} para ${quantidade.toLocaleString("pt-BR")}`, agora);
+  }
+
+  function corrigirPreco(estado, id, texto, agora = new Date()) {
+    const remessa = achar(estado.remessas, id, "Remessa");
+    if (remessa.status === "cancelada") falhar("Esta remessa foi cancelada.");
+    if (remessa.acertoId) falhar("Esta remessa já está em um acerto. Desfaça o acerto antes de corrigir o preço.");
+    const precoCentavos = lerPreco(texto, "preco");
+    if (precoCentavos === remessa.precoCentavos) return estado;
+    const novo = { ...estado, remessas: alterar(estado.remessas, id, { precoCentavos }) };
+    return comEvento(novo, id, `Preço corrigido de ${reais(remessa.precoCentavos)} para ${reais(precoCentavos)}`, agora);
   }
 
   function cancelarRemessa(estado, id, agora = new Date()) {
@@ -319,7 +338,7 @@ globalThis.Regras = (() => {
 
   return {
     ErroRegra, confere, vazio, exemplo, pecas, textoBoas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
-    criarFaccao, editarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
+    criarFaccao, editarFaccao, mudarFaccao, criarLote, editarLote, criarRemessa, corrigirQuantidade, corrigirPreco, cancelarRemessa, registrarRetorno, estornarRetorno,
     encerrarRemessa, semAcerto, gerarAcerto, desfazerAcerto, marcarPago,
   };
 })();

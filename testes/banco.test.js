@@ -130,6 +130,64 @@ test("correção respeita o que voltou e o saldo do lote", async () => {
   assert.equal(await saldo(l), 320);
 });
 
+const editarLote = (l, p_quantidade, p_modelo = "Camiseta", token = a.token) => rpc(token, "editar_lote", { p_lote_id: l, p_modelo, p_quantidade });
+const corrigirPreco = (id, p_preco_centavos, token = a.token) => rpc(token, "corrigir_preco", { p_remessa_id: id, p_preco_centavos });
+
+test("editar lote muda nome e quantidade, sem ficar abaixo do que já saiu", async () => {
+  const { id, l } = await base();
+  assert.equal((await recusa(editarLote(l, 199), /Já saíram 200 peças/)).hint, "quantidade");
+  assert.equal((await recusa(editarLote(l, 500, "  "), /modelo/)).hint, "modelo");
+  await recusa(editarLote(l, 500, "x".repeat(81)), /80 letras/);
+  for (const errada of [0, null, 1_000_001]) assert.equal((await recusa(editarLote(l, errada), /1 a 1\.000\.000/)).hint, "quantidade");
+  await certo(editarLote(l, 200, " Camiseta polo "));
+  assert.equal(await saldo(l), 0);
+  assert.equal((await resumo(id)).modelo, "Camiseta polo");
+  const [evento] = await ler(a.token, `eventos?tipo=eq.cadastro_lote_editado&dados->depois->>id=eq.${l}`);
+  assert.deepEqual([evento.dados.antes.quantidade, evento.dados.depois.quantidade, evento.criado_por], [500, 200, a.id]);
+  await certo(rpc(a.token, "cancelar_remessa", { p_remessa_id: id }));
+  await certo(editarLote(l, 1));
+});
+
+test("editar o lote e enviar ao mesmo tempo nunca deixa o saldo negativo", async () => {
+  for (const { l, dados } of await Promise.all(Array.from({ length: 6 }, () => base({ lote: 100, enviada: 1 })))) {
+    const r = await Promise.all([editarLote(l, 50), rpc(a.token, "criar_remessa", { ...dados, p_quantidade: 60, p_chave: randomUUID() })]);
+    assert.equal(r.filter((x) => x.ok).length, 1);
+    assert.ok((await saldo(l)) >= 0);
+  }
+});
+
+test("o preço pode ser corrigido até entrar no acerto", async () => {
+  const { id, f } = await base();
+  await certo(voltar(id, 180));
+  await certo(corrigirPreco(id, 300, op.token));
+  await certo(corrigirPreco(id, 300));
+  assert.equal((await resumo(id)).valor_centavos, 54000);
+  const eventos = await ler(a.token, `eventos?tipo=eq.preco_corrigido&remessa_id=eq.${id}`);
+  assert.deepEqual(eventos.map((e) => [e.dados, e.criado_por]), [[{ antes: 250, depois: 300 }, op.id]]);
+  for (const errado of [-1, null, 10_000_001]) assert.equal((await recusa(corrigirPreco(id, errado), /preço/)).hint, "preco");
+  await certo(rpc(a.token, "encerrar_remessa", { p_remessa_id: id }));
+  await certo(corrigirPreco(id, 200));
+  await recusa(rpc(a.token, "gerar_acerto", { p_faccao_id: f, p_total_centavos: 54000 }), /mudou/);
+  const acerto = await certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f, p_total_centavos: 36000 }));
+  await recusa(corrigirPreco(id, 100), /Desfaça o acerto/);
+  await certo(rpc(a.token, "desfazer_acerto", { p_acerto_id: acerto }));
+  await certo(corrigirPreco(id, 100));
+  const { id: outra } = await base();
+  await certo(rpc(a.token, "cancelar_remessa", { p_remessa_id: outra }));
+  await recusa(corrigirPreco(outra, 100), /cancelada/);
+});
+
+test("corrigir o preço e gerar o acerto ao mesmo tempo não deixa total diferente das remessas", async () => {
+  for (let i = 0; i < 6; i++) {
+    const { id, f } = await base();
+    await certo(voltar(id, 10));
+    await certo(rpc(a.token, "encerrar_remessa", { p_remessa_id: id }));
+    const [acerto] = await Promise.all([certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f })), corrigirPreco(id, 999)]);
+    const [{ total_centavos }] = await ler(a.token, `acertos?id=eq.${acerto}`);
+    assert.equal(total_centavos, (await resumo(id)).valor_centavos);
+  }
+});
+
 test("remessa encerrada não muda mais", async () => {
   const { id } = await base();
   const t = await certo(voltar(id, 50));
@@ -222,6 +280,8 @@ test("empresa B não vê nem altera nada da empresa A", async () => {
     ["criar_remessa", { ...dados, p_chave: chave }],
     ["registrar_retorno", { p_remessa_id: id, p_boas: 1, p_defeito: 0, p_chave: chave }],
     ["corrigir_quantidade", { p_remessa_id: id, p_quantidade: 100 }],
+    ["corrigir_preco", { p_remessa_id: id, p_preco_centavos: 1 }],
+    ["editar_lote", { p_lote_id: l, p_modelo: "x", p_quantidade: 900 }],
     ["cancelar_remessa", { p_remessa_id: id }],
     ["encerrar_remessa", { p_remessa_id: id }],
     ["estornar_retorno", { p_retorno_id: t }],
@@ -255,6 +315,8 @@ test("não dá para escrever direto nas tabelas protegidas", async () => {
 test("sem login não há leitura nem função", async () => {
   for (const x of ["empresas", "faccoes", "remessas", "painel"]) await recusa(pedir(null, "GET", `/rest/v1/${x}`), /permission denied/);
   await recusa(rpc(null, "criar_empresa", { p_nome: "x" }), /permission denied/);
+  await recusa(corrigirPreco(randomUUID(), 1, null), /permission denied/);
+  await recusa(editarLote(randomUUID(), 1, "x", null), /permission denied/);
 });
 
 test("facção desativada não recebe remessa, e nome repetido é recusado", async () => {

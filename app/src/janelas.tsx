@@ -68,6 +68,24 @@ export function NovoLote({ fechar }: Fechar) {
   );
 }
 
+export function EditarLote({ fechar, l }: Fechar & { l: api.Lote }) {
+  const fim = useFim(fechar);
+  const sairam = l.quantidade - l.saldo;
+  return (
+    <Janela titulo="Editar lote" botao="Salvar lote" fechar={fechar} enviar={async (d) => {
+      if (!d("modelo")) throw new ErroCampo("Digite o modelo da peça.", "modelo");
+      const quantidade = lerInteiro(d("quantidade"), "quantidade");
+      if (quantidade < 1) throw new ErroCampo("Digite 1 ou mais.", "quantidade");
+      await api.banco.editarLote(l.id, d("modelo"), quantidade);
+      fim("Lote salvo");
+    }}>
+      <Campo nome="modelo" rotulo="Modelo da peça" maxLength={80} defaultValue={l.modelo} {...(sairam > 0 ? { ajuda: "O nome muda também nas remessas deste lote." } : {})} />
+      <Campo nome="quantidade" rotulo="Quantas peças foram cortadas" defaultValue={l.quantidade} {...contar}
+        {...(sairam > 0 ? { ajuda: `${sairam === 1 ? "Já saiu" : "Já saíram"} ${pecas(sairam)} deste lote.` } : {})} />
+    </Janela>
+  );
+}
+
 export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.Faccao[]; lotes: api.Lote[] }) {
   const { membro } = useSessao();
   const fim = useFim(fechar);
@@ -192,7 +210,7 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
       {r.pendentes > 1 && (
         <button type="button" onClick={(e) => preencher(e.currentTarget.form!, { boas: String(r.pendentes), defeito: "" })}>Todas voltaram boas</button>
       )}
-      <p className="suave">{resta === 0 ? "Se encerrar agora, não dá mais para mudar esta remessa." : "Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente."}</p>
+      <p className="suave">{resta === 0 ? "Se encerrar agora, não dá mais para mudar as quantidades." : "Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente."}</p>
     </Janela>
   );
 }
@@ -210,6 +228,29 @@ export function CorrigirQuantidade({ fechar, r }: ComRemessa) {
   );
 }
 
+export function CorrigirPreco({ fechar, r }: ComRemessa) {
+  const fim = useFim(fechar);
+  const quantas = r.boas || r.pendentes;
+  const [preco, setPreco] = useState(r.preco_centavos);
+  return (
+    <Janela titulo="Corrigir preço por peça" botao="Salvar correção" fechar={fechar}
+      aoDigitar={(d) => {
+        try {
+          setPreco(lerPreco(d("preco"), ""));
+        } catch {
+          return;
+        }
+      }}
+      enviar={async (d) => {
+        await api.banco.corrigirPreco(r.id, lerPreco(d("preco"), "preco"));
+        fim("Preço corrigido");
+      }}>
+      <Campo nome="preco" rotulo="Preço certo por peça" inputMode="decimal" className="contar" defaultValue={reais(r.preco_centavos).slice(3)} />
+      {quantas > 0 && <p className="suave" aria-live="polite">{r.boas ? `Valor das ${boas(r.boas)}` : "Se todas voltarem boas"}: {reais(quantas * preco)}</p>}
+    </Janela>
+  );
+}
+
 export function Encerrar({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
   return (
@@ -219,7 +260,7 @@ export function Encerrar({ fechar, r }: ComRemessa) {
     }}>
       <p>
         {r.pendentes > 0 && <strong>{r.pendentes === 1 ? "1 peça não voltou e ficará como faltante. " : `${pecas(r.pendentes)} não voltaram e ficarão como faltantes. `}</strong>}
-        O valor será {reais(r.valor_centavos)}. Depois de encerrar, não dá para mudar.
+        O valor será {reais(r.valor_centavos)}. Depois de encerrar, não dá para mudar as quantidades.
       </p>
     </Janela>
   );

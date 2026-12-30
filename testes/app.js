@@ -181,6 +181,19 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await ver("Remessa encerrada. Faltantes: 15");
       assert.match(await p.locator(".valor").innerText(), /R\$\s450,00/);
     });
+    await passo("corrigir o preço depois de encerrar", async () => {
+      const valor = (v) => p.waitForFunction((t) => document.querySelector(".valor").innerText.replace(/\s/g, "") === t, v);
+      await botao("Corrigir preço por peça").click();
+      await campo("Preço certo por peça").fill("3,00");
+      await p.getByRole("dialog").getByText(/180 boas: R\$\s540,00/).waitFor();
+      await botao("Salvar correção").click();
+      await valor("R$540,00");
+      await ver(/Preço corrigido de R\$\s2,50 para R\$\s3,00/);
+      await botao("Corrigir preço por peça").click();
+      await campo("Preço certo por peça").fill("2,50");
+      await botao("Salvar correção").click();
+      await valor("R$450,00");
+    });
     await passo("gerar acerto e marcar como pago", async () => {
       await menu("Acertos");
       await toqueDuplo(botao("Gerar acerto"));
@@ -196,6 +209,11 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     await passo("desfazer o acerto e gerar de novo", async () => {
       assert.equal(await p.getByRole("button", { name: "Desfazer acerto" }).count(), 0);
       await botao("Desfazer pagamento").click();
+      await botao("Desfazer acerto").waitFor();
+      await p.getByRole("link", { name: "Camiseta básica" }).first().click();
+      await ver("Para corrigir o preço, desfaça antes o acerto.");
+      assert.equal(await botao("Corrigir preço por peça").count(), 0);
+      await menu("Acertos");
       await botao("Desfazer acerto").click();
       await p.getByRole("dialog").getByText("A remessa volta para").waitFor();
       await p.waitForTimeout(PAUSA);
@@ -319,6 +337,18 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await botao("Salvar facção").click();
       await p.getByRole("heading", { name: "Ateliê do Beto" }).waitFor();
       await ver("44 90000-0000");
+    });
+    await passo("editar lote e recusar menos do que já saiu", async () => {
+      await menu("Cadastros");
+      await filtro("Lotes").click();
+      await botao("Editar Camiseta básica").click();
+      await campo("Quantas peças foram cortadas").fill("199");
+      await botao("Salvar lote").click();
+      await p.locator(".erro", { hasText: "Já saíram 200 peças" }).waitFor();
+      assert.equal(await campo("Quantas peças foram cortadas").getAttribute("aria-invalid"), "true");
+      await campo("Quantas peças foram cortadas").fill("520");
+      await botao("Salvar lote").click();
+      await ver("520 peças no lote, 320 para enviar");
     });
     await passo("previsão soma o que voltou e o que falta, e some ao cancelar", async () => {
       const previsto = () => p.locator(".numeros:not([aria-hidden]) li", { hasText: "previsto até" }).locator("strong").innerText().then((t) => t.replace(/\s/g, ""));

@@ -24,8 +24,10 @@ interface Regras {
   editarFaccao(e: Estado, id: number, d: Texto): Estado;
   mudarFaccao(e: Estado, id: number, ativa: boolean): Estado;
   criarLote(e: Estado, d: Texto): Estado;
+  editarLote(e: Estado, id: number, d: Texto): Estado;
   criarRemessa(e: Estado, d: Texto): Estado;
   corrigirQuantidade(e: Estado, id: number, quantidade: number): Estado;
+  corrigirPreco(e: Estado, id: number, preco: string): Estado;
   cancelarRemessa(e: Estado, id: number): Estado;
   registrarRetorno(e: Estado, id: number, d: Texto): Estado;
   estornarRetorno(e: Estado, id: number): Estado;
@@ -101,11 +103,13 @@ export function criarExemplo(): Banco {
     criarFaccao: async (_, nome, contato) => mudar(() => R.criarFaccao(e, { nome, contato })),
     mudarFaccao: async (id, d) => mudar(() => (d.ativa === undefined ? R.editarFaccao(e, volta(id), { nome: d.nome ?? "", contato: d.contato ?? "" }) : R.mudarFaccao(e, volta(id), d.ativa))),
     criarLote: async (_, modelo, quantidade) => mudar(() => R.criarLote(e, { modelo, quantidade })),
+    editarLote: async (id, modelo, quantidade) => mudar(() => R.editarLote(e, volta(id), { modelo, quantidade })),
     criarRemessa: async (d) => {
       mudar(() => R.criarRemessa(e, { faccaoId: volta(d.faccao), loteId: volta(d.lote), quantidade: d.quantidade, preco: (d.preco / 100).toFixed(2), prazo: d.prazo, chave: d.chave }));
       return ida(e.remessas.at(-1)!.id);
     },
     corrigirQuantidade: async (id, quantidade) => mudar(() => R.corrigirQuantidade(e, volta(id), quantidade)),
+    corrigirPreco: async (id, preco) => mudar(() => R.corrigirPreco(e, volta(id), (preco / 100).toFixed(2))),
     cancelarRemessa: async (id) => mudar(() => R.cancelarRemessa(e, volta(id))),
     registrarRetorno: async (id, boas, defeito, chave) => mudar(() => R.registrarRetorno(e, volta(id), { boas, defeito, chave })),
     estornarRetorno: async (id) => mudar(() => R.estornarRetorno(e, volta(id))),
