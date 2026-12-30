@@ -53,7 +53,7 @@ const servidor = http.createServer((req, res) => {
 
   await passo("exemplo abre com os números certos", async () => {
     await p.goto(url);
-    const texto = await p.locator(".numeros").innerText();
+    const texto = await p.locator(".retalho").innerText();
     assert.match(texto, /316/);
     assert.match(texto, /R\$\s790,00/);
     assert.match(texto, /1\s*\n?remessa atrasada|remessa atrasada\s*\n?1/);
@@ -175,7 +175,7 @@ const servidor = http.createServer((req, res) => {
   await passo("dados guardados com defeito não quebram a tela", async () => {
     await p.evaluate(() => localStorage.setItem("remessa-prototipo-v1", JSON.stringify({ seq: 1, faccoes: [{ id: "<img src=x onerror=window.furou=1>", nome: "x" }], lotes: [], remessas: [], retornos: [], acertos: [], eventos: [] })));
     await p.goto(url);
-    await p.getByText("Com as facções agora").waitFor();
+    await p.getByText("Remessas abertas").waitFor();
     assert.equal(await p.evaluate(() => window.furou), undefined);
   });
 
@@ -183,7 +183,7 @@ const servidor = http.createServer((req, res) => {
     const outra = await navegador.newPage();
     await outra.addInitScript(() => Object.defineProperty(window, "localStorage", { get: () => { throw new Error("bloqueado"); } }));
     await outra.goto(url);
-    await outra.getByText("Com as facções agora").waitFor();
+    await outra.getByText("Remessas abertas").waitFor();
     if (CAPTURAS) {
       await outra.setViewportSize({ width: 1280, height: 800 });
       await outra.screenshot({ path: path.join(CAPTURAS, "computador.png") });

@@ -55,7 +55,7 @@ const ICONES = {
 };
 
 export const Icone = ({ nome }: { nome: keyof typeof ICONES }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[nome]} /></svg>;
-export const Marca = () => <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M0 6h32M0 18h12M15 18h7M25 18h7" /></svg>;
+export const Marca = () => <svg viewBox="0 0 32 32" aria-hidden="true"><path className="tecido" d="M1 1L2.88 3L4.75 1L6.62 3L8.5 1L10.38 3L12.25 1L14.12 3L16 1L17.88 3L19.75 1L21.62 3L23.5 1L25.38 3L27.25 1L29.12 3L31 1L29 2.88L31 4.75L29 6.62L31 8.5L29 10.38L31 12.25L29 14.12L31 16L29 17.88L31 19.75L29 21.62L31 23.5L29 25.38L31 27.25L29 29.12L31 31L29.12 29L27.25 31L25.38 29L23.5 31L21.62 29L19.75 31L17.88 29L16 31L14.12 29L12.25 31L10.38 29L8.5 31L6.62 29L4.75 31L2.88 29L1 31L3 29.12L1 27.25L3 25.38L1 23.5L3 21.62L1 19.75L3 17.88L1 16L3 14.12L1 12.25L3 10.38L1 8.5L3 6.62L1 4.75L3 2.88z" /><path d="M7 12h18M7 20h4M14 20h4M21 20h4" /></svg>;
 
 export function Carregando({ erro, tentar }: { erro: string | undefined; tentar: () => void }) {
   return erro ? (
@@ -260,9 +260,9 @@ function situacao(r: Remessa) {
 }
 
 export const ListaRemessas = ({ lista }: { lista: Remessa[] }) => (
-  <ul className="lista">
+  <ul className="lista fichas">
     {lista.map((r) => (
-      <li key={r.id}>
+      <li key={r.id} className={`${r.status === "aberta" ? "remetida" : r.status} ${r.atrasada ? "atrasada" : ""}`}>
         <a className="remessa" href={`#remessa/${r.id}`}>
           <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
           <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>

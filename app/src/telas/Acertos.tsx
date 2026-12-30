@@ -45,7 +45,7 @@ export function Acertos() {
             <section className="bloco">
               <h2>Prontas para acertar</h2>
               {grupos.length ? (
-                <ul className="lista">
+                <ul className="lista fichas">
                   {grupos.map(({ faccao, lista, total }) => (
                     <li key={faccao} className="bloco">
                       <div className="linha"><h3>{lista[0]!.faccao}</h3><span className="valor total">{reais(total)}</span></div>
@@ -59,9 +59,9 @@ export function Acertos() {
             <section className="bloco">
               <h2>Acertos gerados</h2>
               {dados.feitos.length ? (
-                <ul className="lista">
+                <ul className="lista fichas">
                   {dados.feitos.map((a) => (
-                    <li key={a.id} className="bloco">
+                    <li key={a.id} className={`bloco ${a.pago_em ? "" : "aberto"}`}>
                       <div className="linha"><h3>{a.faccao.nome}</h3><span className="valor total">{reais(a.total_centavos)}</span></div>
                       <p className={`selo ${a.pago_em ? "pago" : ""}`}>{a.pago_em ? `Pago em ${dataCurta(a.pago_em)}` : "Falta pagar"}</p>
                       <Itens lista={a.itens} />

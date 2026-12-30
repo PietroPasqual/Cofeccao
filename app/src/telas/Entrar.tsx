@@ -14,8 +14,9 @@ const TEXTOS: Record<Modo, [string, string]> = {
 const Porta = ({ children }: { children: ReactNode }) => (
   <main className="porta">
     <div className="apresentacao">
-      <h1 className="marca"><Marca />Alinhavo</h1>
-      <p>Quantas peças saíram, quantas voltaram e quanto pagar a cada facção.</p>
+      <p className="marca"><Marca />Alinhavo</p>
+      <h1>Saiba onde está cada peça que saiu para costurar</h1>
+      <p className="chamada">Quantas saíram, quantas voltaram e quanto pagar a cada facção.</p>
       <figure className="exemplo grande">
         <figcaption><span className="nome">Calça sarja</span><br /><span className="suave">Exemplo de remessa com 200 peças a R$&nbsp;2,50</span></figcaption>
         <Barra r={{ boas: 150, defeito: 6, pendentes: 44, faltantes: 0 }} />

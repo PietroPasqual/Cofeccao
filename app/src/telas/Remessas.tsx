@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import * as api from "../api";
 import { Barra, BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, useDados, useSessao } from "../base";
 import { baixarCsv } from "../csv";
-import { numero, reais } from "../formato";
+import { numero, pecas, reais } from "../formato";
 import { NovaFaccao, NovaRemessa, NovoLote } from "../janelas";
 
 const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: () => void }) => (
@@ -48,36 +48,37 @@ function Geral({ lista }: { lista: api.Remessa[] }) {
   );
 }
 
+const Manchete = ({ n }: { n: number }) => (
+  <h1 className="manchete"><span>{n ? pecas(n) : "Nenhuma peça"}</span> {n > 1 ? "estão" : "está"} com as facções</h1>
+);
+
 export function Inicio() {
   const { membro } = useSessao();
   const p = useDados(() => api.painel(membro.empresa_id), "painel");
   const { dados, erro, tentar } = useDados(() => api.remessas(membro.empresa_id, "abertas"), "abertas");
   return (
     <>
-      <div className="faixa"><div className="largura">
-        <h1 className={p.erro && !p.dados ? "" : "oculto"}>Início</h1>
+      <div className="faixa"><div className="largura"><div className="retalho">
+        {p.erro && !p.dados ? <h1>Início</h1> : p.dados ? <Manchete n={p.dados.pecas_na_rua} /> : <h1 className="manchete"><span>Carregando</span> as peças…</h1>}
         {p.dados ? (
           <dl className="numeros">
-            <div className="destaque"><dt>{p.dados.pecas_na_rua === 1 ? "peça na rua" : "peças na rua"}</dt><dd>{numero(p.dados.pecas_na_rua)}</dd></div>
             <div className={p.dados.atrasadas ? "alerta" : ""}><dt>{p.dados.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>{p.dados.atrasadas}</dd></div>
             <div><dt>a pagar</dt><dd>{reais(p.dados.a_pagar_centavos)}</dd></div>
           </dl>
         ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
           <div className="reserva">
-            <p className="carregando">Carregando…</p>
             <dl className="numeros" aria-hidden="true">
-              <div className="destaque"><dt>peças na rua</dt><dd>0</dd></div>
               <div><dt>remessas atrasadas</dt><dd>0</dd></div>
               <div><dt>a pagar</dt><dd>{reais(100000)}</dd></div>
             </dl>
           </div>
         )}
         {(p.dados || !p.erro) && (dados ? dados.length > 0 && dados.length < api.LIMITE && <Geral lista={dados} /> : p.dados?.pecas_na_rua !== 0 && !erro && <div className="geral" />)}
-      </div></div>
+      </div></div></div>
       <div className="largura conteudo">
         <Proximo>
           <section className="bloco">
-            <h2>Com as facções agora</h2>
+            <h2>Remessas abertas</h2>
             {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados} /> : <Vazio>Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.</Vazio>}
             {dados?.length === api.LIMITE && <p className="suave">Mostrando as {api.LIMITE} com entrega mais próxima. Baixe a planilha em <a href="#remessas">Remessas</a> para ver todas.</p>}
           </section>

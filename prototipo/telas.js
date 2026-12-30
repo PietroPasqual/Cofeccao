@@ -62,7 +62,7 @@
 
   function cartao(r) {
     const s = R.resumo(estado, r.id);
-    return `<li><a class="remessa" href="#remessa-${r.id}">
+    return `<li class="${r.status === "aberta" ? "remetida" : r.status} ${R.atrasada(r, R.hoje()) ? "atrasada" : ""}"><a class="remessa" href="#remessa-${r.id}">
       <span class="quem"><strong class="nome">${esc(faccao(r.faccaoId).nome)}</strong><span class="suave">${esc(lote(r.loteId).modelo)}</span></span>
       ${seloPrazo(r)}
       <span class="andamento">${r.status === "cancelada" ? "" : barra(s)}<span>${situacao(r, s)}</span></span>
@@ -100,17 +100,16 @@
     const p = R.painel(estado, R.hoje());
     const passo = proximoPasso();
     const lista = abertas();
-    return `<div class="faixa"><div class="largura">
-      <h1 class="oculto">Início</h1>
+    return `<div class="faixa"><div class="largura"><div class="retalho">
+      <h1 class="manchete"><span>${p.pecasNaRua ? R.pecas(p.pecasNaRua) : "Nenhuma peça"}</span> ${p.pecasNaRua > 1 ? "estão" : "está"} com as facções</h1>
       <dl class="numeros">
-        <div class="destaque"><dt>${p.pecasNaRua === 1 ? "peça na rua" : "peças na rua"}</dt><dd>${p.pecasNaRua.toLocaleString("pt-BR")}</dd></div>
         <div class="${p.atrasadas ? "alerta" : ""}"><dt>${p.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>${p.atrasadas}</dd></div>
         <div><dt>a pagar</dt><dd>${R.reais(p.aPagarCentavos)}</dd></div>
-      </dl>${geral(lista)}</div></div>
+      </dl>${geral(lista)}</div></div></div>
       <div class="largura conteudo">
         ${passo || botaoNova}
-        ${passo && !lista.length ? "" : `<section class="bloco"><h2>Com as facções agora</h2>
-        ${lista.length ? `<ul class="lista">${lista.map(cartao).join("")}</ul>` : vazio("Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.")}</section>`}
+        ${passo && !lista.length ? "" : `<section class="bloco"><h2>Remessas abertas</h2>
+        ${lista.length ? `<ul class="lista fichas">${lista.map(cartao).join("")}</ul>` : vazio("Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.")}</section>`}
       </div>`;
   }
 
@@ -129,7 +128,7 @@
         <div class="acoes filtros" role="group" aria-label="Filtrar por situação">${Object.entries(FILTROS)
           .map(([k, [nome]]) => `<button type="button" data-acao="filtro" data-id="${k}" aria-pressed="${k === filtro}">${nome}</button>`)
           .join("")}</div>
-        ${lista.length ? `<ul class="lista">${lista.map(cartao).join("")}</ul>` : vazio(estado.remessas.length ? "Nenhuma remessa nesta situação." : "Nenhuma remessa ainda.")}
+        ${lista.length ? `<ul class="lista fichas">${lista.map(cartao).join("")}</ul>` : vazio(estado.remessas.length ? "Nenhuma remessa nesta situação." : "Nenhuma remessa ainda.")}
       </section></div>`;
   }
 
@@ -144,7 +143,7 @@
     const nomes = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
     return `${cabeca(esc(faccao(r.faccaoId).nome), `<p>${esc(lote(r.loteId).modelo)}. ${R.pecas(r.quantidade)} a ${R.reais(r.precoCentavos)}</p><p>${seloPrazo(r)}${ab ? `<span class="suave">${dataCurta(r.prazo)}</span>` : ""}</p>`)}
       <div class="largura conteudo colunas larga"><div class="pilha">
-      ${r.status === "cancelada" ? `<p>${situacao(r, s)}.</p>` : `<section class="bloco painel grande" aria-label="Contagem de peças">
+      ${r.status === "cancelada" ? `<p>${situacao(r, s)}.</p>` : `<section class="bloco painel grande ${r.status} ${R.atrasada(r, R.hoje()) ? "atrasada" : ""}" aria-label="Contagem de peças">
         ${barra(s)}
         <dl class="contagem">${contagem.map((k) => `<div class="${k}"><dt>${nomes[k]}</dt><dd>${s[k].toLocaleString("pt-BR")}</dd></div>`).join("")}</dl>
         <p class="soma">${ab ? "Valor das boas até agora" : "Valor desta remessa"}: <span class="valor">${R.reais(s.valorCentavos)}</span></p>
@@ -173,7 +172,7 @@
     const feitos = [...estado.acertos].reverse();
     return `${cabeca("Acertos")}<div class="largura conteudo colunas">
       <section class="bloco"><h2>Prontas para acertar</h2>
-      ${prontos.length ? `<ul class="lista">${prontos
+      ${prontos.length ? `<ul class="lista fichas">${prontos
         .map(([f, l]) => {
           const total = l.reduce((t, r) => t + R.resumo(estado, r.id).valorCentavos, 0);
           return `<li class="bloco"><div class="linha"><h3>${esc(f.nome)}</h3><span class="valor total">${R.reais(total)}</span></div>${itens(l)}
@@ -181,8 +180,8 @@
         })
         .join("")}</ul>` : vazio("Nada a acertar. Encerre uma remessa para ela aparecer aqui.")}</section>
       <section class="bloco"><h2>Acertos gerados</h2>
-      ${feitos.length ? `<ul class="lista">${feitos
-        .map((a) => `<li class="bloco"><div class="linha"><h3>${esc(faccao(a.faccaoId).nome)}</h3><span class="valor total">${R.reais(a.totalCentavos)}</span></div>
+      ${feitos.length ? `<ul class="lista fichas">${feitos
+        .map((a) => `<li class="bloco ${a.pagoEm ? "" : "aberto"}"><div class="linha"><h3>${esc(faccao(a.faccaoId).nome)}</h3><span class="valor total">${R.reais(a.totalCentavos)}</span></div>
           <p class="selo ${a.pagoEm ? "pago" : ""}">${a.pagoEm ? `Pago em ${dataCurta(a.pagoEm)}` : "Falta pagar"}</p>${itens(estado.remessas.filter((r) => r.acertoId === a.id))}
           <div class="acoes">${a.pagoEm ? `<button type="button" data-acao="desfazer" data-id="${a.id}">Desfazer pagamento</button>` : `<button type="button" class="principal" data-acao="pagar" data-id="${a.id}">Marcar como pago</button>`}
           <button type="button" data-acao="copiar" data-id="${a.id}">Copiar resumo</button></div></li>`)

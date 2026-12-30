@@ -28,7 +28,7 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  if (dados === undefined) return <><Faixa titulo="Remessa"><p>&nbsp;</p><p>&nbsp;</p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
+  if (dados === undefined) return <><Faixa titulo="Remessa"><p>&nbsp;</p><p style={{ visibility: "hidden" }}><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
   if (!dados) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
   const { retornos, eventos, ...r } = dados;
   const aberta = r.status === "aberta";
@@ -41,7 +41,7 @@ export function Detalhe({ id }: { id: string }) {
       <div className="largura conteudo colunas larga">
         <div className="pilha">
           {r.status === "cancelada" ? <p>As peças voltaram ao saldo do lote.</p> : (
-            <section className="bloco painel grande" aria-label="Contagem de peças">
+            <section className={`bloco painel grande ${r.status} ${r.atrasada ? "atrasada" : ""}`} aria-label="Contagem de peças">
               <Barra r={r} />
               <dl className="contagem">
                 {(["boas", "defeito", aberta ? "pendentes" : "faltantes"] as const).map((k) => <div key={k} className={k}><dt>{NOMES[k]}</dt><dd>{numero(r[k])}</dd></div>)}
