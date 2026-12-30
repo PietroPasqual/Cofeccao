@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remessa: protótipo da confecção</title>
+<meta name="claude:search" content="Protótipo clicável do Remessa, um controle de remessas para confecções que enviam peças a facções de costura. A pessoa cria remessas, registra o que voltou, encerra e gera o acerto. Tela de celular com faixa azul, barra de peças e dados fictícios.">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="largura">
+    <a class="marca" href="#inicio">Remessa</a>
+    <nav aria-label="Principal">
+      <a href="#inicio">Início</a>
+      <a href="#remessas">Remessas</a>
+      <a href="#acertos">Acertos</a>
+      <a href="#cadastros">Cadastros</a>
+    </nav>
+  </div>
+</header>
+<main id="tela" tabindex="-1"></main>
+<footer class="rodape largura">
+  <p>Protótipo com dados fictícios, guardados só neste aparelho.</p>
+  <p class="acoes">
+    <button type="button" class="texto" data-acao="exemplo">Voltar ao exemplo</button>
+    <button type="button" class="texto" data-acao="zerar">Começar do zero</button>
+  </p>
+</footer>
+<dialog id="dialogo" aria-labelledby="dialogo-titulo"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="regras.js"></script>
+<script src="telas.js"></script>
+</body>
+</html>
