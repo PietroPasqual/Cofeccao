@@ -328,7 +328,11 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   .cadastros h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cadastros .linha:has(> h2) > button { flex: 1 1 auto; }
 }
-@media (min-width: 1024px) and (max-width: 1099px) {
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .quadro { font-size: 0.875rem; }
+  .quadro .nome { font-size: 1rem; }
+  .quadro th svg { width: 0.75rem; }
+  .quadro td:last-child .suave { min-width: 5.25rem; }
   .quadro td, .quadro th button { padding-inline: 7px; }
   .quadro th:last-child button, .quadro td:last-child { padding-left: 14px; }
 }
