@@ -40,7 +40,7 @@ function Geral({ lista }: { lista: api.Remessa[] }) {
     <div className="geral">
       <Barra r={r} />
       <p className="legenda">
-        <span className="boas">{numero(r.boas)} já voltaram boas</span>
+        <span className="boas">{numero(r.boas)} {r.boas === 1 ? "já voltou boa" : "já voltaram boas"}</span>
         <span className="defeito">{numero(r.defeito)} com defeito</span>
         <span className="pendentes">{numero(r.pendentes)} com as facções</span>
       </p>
@@ -55,15 +55,24 @@ export function Inicio() {
   return (
     <>
       <div className="faixa"><div className="largura">
-        <h1 className={p.erro ? "" : "oculto"}>Início</h1>
+        <h1 className={p.erro && !p.dados ? "" : "oculto"}>Início</h1>
         {p.dados ? (
           <dl className="numeros">
             <div className="destaque"><dt>{p.dados.pecas_na_rua === 1 ? "peça na rua" : "peças na rua"}</dt><dd>{numero(p.dados.pecas_na_rua)}</dd></div>
             <div className={p.dados.atrasadas ? "alerta" : ""}><dt>{p.dados.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>{p.dados.atrasadas}</dd></div>
             <div><dt>a pagar</dt><dd>{reais(p.dados.a_pagar_centavos)}</dd></div>
           </dl>
-        ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : <p className="carregando">Carregando…</p>}
-        {p.dados && (dados ? dados.length > 0 && dados.length < api.LIMITE && <Geral lista={dados} /> : p.dados.pecas_na_rua > 0 && !erro && <div className="geral" />)}
+        ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
+          <div className="reserva">
+            <p className="carregando">Carregando…</p>
+            <dl className="numeros" aria-hidden="true">
+              <div className="destaque"><dt>peças na rua</dt><dd>0</dd></div>
+              <div><dt>remessas atrasadas</dt><dd>0</dd></div>
+              <div><dt>a pagar</dt><dd>{reais(100000)}</dd></div>
+            </dl>
+          </div>
+        )}
+        {(p.dados || !p.erro) && (dados ? dados.length > 0 && dados.length < api.LIMITE && <Geral lista={dados} /> : p.dados?.pecas_na_rua !== 0 && !erro && <div className="geral" />)}
       </div></div>
       <div className="largura conteudo">
         <Proximo>

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import type { InputHTMLAttributes, ReactNode } from "react";
 import type { Membro, Remessa } from "./api";
 import { ErroCampo, ErroServidor } from "./erros";
-import { numero, pecas, prazo } from "./formato";
+import { boas, faltantes, numero, pecas, prazo } from "./formato";
 
 export interface Contexto {
   membro: Membro;
@@ -156,7 +156,7 @@ export function Formulario({ botao, perigo, enviar, children, extra, aoDigitar, 
         {children}
         {erro && !erro.campo && <p className="erro" role="alert">{erro.message}</p>}
         <div className="acoes">
-          <button className={perigo ? "perigo" : "principal"} disabled={enviando}>{enviando ? "Enviando…" : botao}</button>
+          <button className={perigo ? "perigo" : "principal"} aria-disabled={enviando}>{enviando ? "Enviando…" : botao}</button>
           {extra}
         </div>
       </Erro>
@@ -205,7 +205,7 @@ export function Janela({ titulo, fechar, children, ...form }: { titulo: string; 
       onClose={fechar}
     >
       <h2 id={id}>{titulo}</h2>
-      <Formulario {...form} aoEnviar={setEnviando} extra={<button type="button" disabled={enviando} onClick={fechar}>Voltar</button>}>{children}</Formulario>
+      <Formulario {...form} aoEnviar={setEnviando} extra={<button type="button" aria-disabled={enviando} onClick={() => !enviando && fechar()}>Voltar</button>}>{children}</Formulario>
     </dialog>
   );
 }
@@ -253,7 +253,7 @@ export const Barra = ({ r }: { r: Pick<Remessa, "boas" | "defeito" | "pendentes"
 
 function situacao(r: Remessa) {
   if (r.status === "cancelada") return "As peças voltaram ao saldo do lote";
-  if (r.status === "encerrada") return `${numero(r.boas)} boas, ${numero(r.defeito)} com defeito, ${numero(r.faltantes)} faltantes`;
+  if (r.status === "encerrada") return `${boas(r.boas)}, ${numero(r.defeito)} com defeito, ${faltantes(r.faltantes)}`;
   if (r.boas + r.defeito === 0) return `${pecas(r.quantidade)}, nada voltou ainda`;
   if (r.pendentes === 0) return "Tudo voltou, só falta encerrar";
   return `${r.pendentes === 1 ? "Falta" : "Faltam"} ${numero(r.pendentes)} de ${pecas(r.quantidade)}`;

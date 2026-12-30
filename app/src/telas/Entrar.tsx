@@ -17,7 +17,7 @@ const Porta = ({ children }: { children: ReactNode }) => (
       <h1 className="marca"><Marca />Remessa</h1>
       <p>Quantas peças saíram, quantas voltaram e quanto pagar a cada facção.</p>
       <figure className="exemplo grande">
-        <figcaption><span className="nome">Calça sarja</span><br /><span className="suave">Exemplo de remessa com 200 peças a R$ 2,50</span></figcaption>
+        <figcaption><span className="nome">Calça sarja</span><br /><span className="suave">Exemplo de remessa com 200 peças a R$&nbsp;2,50</span></figcaption>
         <Barra r={{ boas: 150, defeito: 6, pendentes: 44, faltantes: 0 }} />
         <dl className="contagem">
           <div className="boas"><dt>Boas</dt><dd>150</dd></div>

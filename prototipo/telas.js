@@ -54,7 +54,7 @@
 
   function situacao(r, s) {
     if (r.status === "cancelada") return "As peças voltaram ao saldo do lote";
-    if (r.status === "encerrada") return `${n(s.boas)} boas, ${n(s.defeito)} com defeito, ${n(s.faltantes)} faltantes`;
+    if (r.status === "encerrada") return `${R.textoBoas(s.boas)}, ${n(s.defeito)} com defeito, ${n(s.faltantes)} ${s.faltantes === 1 ? "faltante" : "faltantes"}`;
     if (s.boas + s.defeito === 0) return `${R.pecas(r.quantidade)}, nada voltou ainda`;
     if (!s.pendentes) return "Tudo voltou, só falta encerrar";
     return `${s.pendentes === 1 ? "Falta" : "Faltam"} ${n(s.pendentes)} de ${R.pecas(r.quantidade)}`;
@@ -90,7 +90,7 @@
       const x = R.resumo(estado, r.id);
       for (const k of Object.keys(s)) s[k] += x[k];
     }
-    return `<div class="geral">${barra(s)}<p class="legenda"><span class="boas">${n(s.boas)} já voltaram boas</span>
+    return `<div class="geral">${barra(s)}<p class="legenda"><span class="boas">${n(s.boas)} ${s.boas === 1 ? "já voltou boa" : "já voltaram boas"}</span>
       <span class="defeito">${n(s.defeito)} com defeito</span><span class="pendentes">${n(s.pendentes)} com as facções</span></p></div>`;
   }
 
@@ -155,7 +155,7 @@
       </div>` : ""}
       <section class="bloco"><h2>O que voltou</h2>
         ${retornos.length ? `<ul class="lista">${retornos
-          .map((x) => `<li class="linha"><span class="${x.estornadoEm ? "riscado suave" : ""}">${n(x.boas)} boas, ${n(x.defeito)} com defeito<br><span class="suave">${quando(x.em)}</span></span>${
+          .map((x) => `<li class="linha"><span class="${x.estornadoEm ? "riscado suave" : ""}">${R.textoBoas(x.boas)}, ${n(x.defeito)} com defeito<br><span class="suave">${quando(x.em)}</span></span>${
             x.estornadoEm ? `<span class="suave">Estornado</span>` : ab ? `<button type="button" data-acao="estornar" data-id="${x.id}">Estornar</button>` : `<span></span>`
           }</li>`)
           .join("")}</ul>` : `<p class="suave">Nada voltou${ab ? " ainda" : ""}.</p>`}
@@ -192,7 +192,7 @@
     `<ul class="itens">${lista
       .map((r) => {
         const s = R.resumo(estado, r.id);
-        return `<li><a href="#remessa-${r.id}">${esc(lote(r.loteId).modelo)}</a><span>${s.boas.toLocaleString("pt-BR")} boas a ${R.reais(r.precoCentavos)}</span><strong>${R.reais(s.valorCentavos)}</strong></li>`;
+        return `<li><a href="#remessa-${r.id}">${esc(lote(r.loteId).modelo)}</a><span>${R.textoBoas(s.boas)} a ${R.reais(r.precoCentavos)}</span><strong>${R.reais(s.valorCentavos)}</strong></li>`;
       })
       .join("")}</ul>`;
 
@@ -315,7 +315,7 @@
       const x = estado.retornos.find((r) => r.id === id);
       return {
         titulo: "Estornar retorno",
-        corpo: `<p>${n(x.boas)} boas e ${n(x.defeito)} com defeito voltam a ficar pendentes. O registro continua no histórico.</p>`,
+        corpo: `<p>${R.textoBoas(x.boas)} e ${n(x.defeito)} com defeito ${x.boas + x.defeito === 1 ? "volta a ficar pendente" : "voltam a ficar pendentes"}. O registro continua no histórico.</p>`,
         botao: "Estornar",
         perigo: true,
         enviar: () => aplicar(R.estornarRetorno(estado, id), "Retorno estornado"),
@@ -357,14 +357,14 @@
 
   function previa() {
     if (!$("previa")) return;
+    let texto = $("prazo").value && R.diasAte($("prazo").value, R.hoje()) < 0 ? "Esta data já passou: a remessa vai aparecer como atrasada. " : "";
     try {
       const quantas = R.lerInteiro($("quantidade").value, "", { minimo: 1 });
-      const passou = $("prazo").value && R.diasAte($("prazo").value, R.hoje()) < 0 ? "Esta data já passou: a remessa vai aparecer como atrasada. " : "";
-      $("previa").textContent = passou;
-      $("previa").textContent = `${passou}Se todas voltarem boas: ${R.reais(quantas * R.lerPreco($("preco").value))}`;
+      texto += `Se todas voltarem boas: ${R.reais(quantas * R.lerPreco($("preco").value))}`;
     } catch (erro) {
       if (!(erro instanceof R.ErroRegra)) throw erro;
     }
+    $("previa").textContent = texto;
   }
 
   function limparErros() {
@@ -407,7 +407,7 @@
       .filter((r) => r.acertoId === id)
       .map((r) => {
         const s = R.resumo(estado, r.id);
-        return `${lote(r.loteId).modelo}: ${n(s.boas)} boas x ${R.reais(r.precoCentavos)} = ${R.reais(s.valorCentavos)} (enviadas ${n(r.quantidade)}, defeito ${n(s.defeito)}, faltantes ${n(s.faltantes)})`;
+        return `${lote(r.loteId).modelo}: ${R.textoBoas(s.boas)} x ${R.reais(r.precoCentavos)} = ${R.reais(s.valorCentavos)} (enviadas ${n(r.quantidade)}, defeito ${n(s.defeito)}, faltantes ${n(s.faltantes)})`;
       });
     try {
       await navigator.clipboard.writeText([`Acerto: ${faccao(a.faccaoId).nome}`, ...linhas, `Total: ${R.reais(a.totalCentavos)}`].join("\n").replaceAll("\u00a0", " "));

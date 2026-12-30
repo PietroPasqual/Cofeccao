@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as api from "../api";
 import { Barra, Carregando, Faixa, useDados } from "../base";
-import { dataCurta, numero, pecas, prazo, quando, reais } from "../formato";
+import { boas, dataCurta, numero, pecas, prazo, quando, reais } from "../formato";
 import { Cancelar, CorrigirQuantidade, Encerrar, Estornar, RegistrarRetorno } from "../janelas";
 
 const n = (v: unknown) => numero(Number(v));
@@ -11,8 +11,8 @@ function textoEvento({ tipo, dados: d }: api.Evento): string {
     case "remessa_criada": return `Remessa criada com ${pecas(Number(d.quantidade))} a ${reais(Number(d.preco_centavos))}`;
     case "quantidade_corrigida": return `Quantidade corrigida de ${n(d.antes)} para ${n(d.depois)}`;
     case "remessa_cancelada": return "Remessa cancelada";
-    case "retorno_registrado": return `Retorno de ${n(d.boas)} boas e ${n(d.defeito)} com defeito`;
-    case "retorno_estornado": return `Estorno de ${n(d.boas)} boas e ${n(d.defeito)} com defeito`;
+    case "retorno_registrado": return `Retorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
+    case "retorno_estornado": return `Estorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
     case "remessa_encerrada": return `Remessa encerrada. Faltantes: ${n(d.faltantes)}`;
     case "acerto_gerado": return "Incluída no acerto";
     case "acerto_pago": return "Acerto marcado como pago";
@@ -28,7 +28,7 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  if (dados === undefined) return <><Faixa titulo="Remessa" /><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
+  if (dados === undefined) return <><Faixa titulo="Remessa"><p>&nbsp;</p><p>&nbsp;</p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
   if (!dados) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
   const { retornos, eventos, ...r } = dados;
   const aberta = r.status === "aberta";
@@ -61,7 +61,7 @@ export function Detalhe({ id }: { id: string }) {
               <ul className="lista">
                 {retornos.map((t) => (
                   <li key={t.id} className="linha">
-                    <span className={t.estornado_em ? "riscado suave" : ""}>{numero(t.boas)} boas, {numero(t.defeito)} com defeito<br /><span className="suave">{quando(t.criado_em)}</span></span>
+                    <span className={t.estornado_em ? "riscado suave" : ""}>{boas(t.boas)}, {numero(t.defeito)} com defeito<br /><span className="suave">{quando(t.criado_em)}</span></span>
                     {t.estornado_em ? <span className="suave">Estornado</span> : aberta ? <button type="button" onClick={() => setJanela(t)}>Estornar</button> : <span />}
                   </li>
                 ))}

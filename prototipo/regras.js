@@ -36,6 +36,8 @@ globalThis.Regras = (() => {
 
   const pecas = (n) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "peça" : "peças"}`;
 
+  const textoBoas = (n) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "boa" : "boas"}`;
+
   const reais = (centavos) =>
     `R$\u00a0${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -187,7 +189,7 @@ globalThis.Regras = (() => {
     if (quantidade > maximo) falhar(`O lote só permite até ${pecas(maximo)} nesta remessa.`, "quantidade");
     if (quantidade === remessa.quantidade) return estado;
     const novo = { ...estado, remessas: alterar(estado.remessas, id, { quantidade }) };
-    return comEvento(novo, id, `Quantidade corrigida de ${remessa.quantidade} para ${quantidade}`, agora);
+    return comEvento(novo, id, `Quantidade corrigida de ${remessa.quantidade.toLocaleString("pt-BR")} para ${quantidade.toLocaleString("pt-BR")}`, agora);
   }
 
   function cancelarRemessa(estado, id, agora = new Date()) {
@@ -215,7 +217,7 @@ globalThis.Regras = (() => {
       em: agora.toISOString(),
       estornadoEm: null,
     });
-    return comEvento(novo, id, `Retorno de ${boas} boas e ${defeito} com defeito`, agora);
+    return comEvento(novo, id, `Retorno de ${textoBoas(boas)} e ${defeito.toLocaleString("pt-BR")} com defeito`, agora);
   }
 
   function estornarRetorno(estado, retornoId, agora = new Date()) {
@@ -223,14 +225,14 @@ globalThis.Regras = (() => {
     if (retorno.estornadoEm) return estado;
     exigirAberta(estado, retorno.remessaId);
     const novo = { ...estado, retornos: alterar(estado.retornos, retornoId, { estornadoEm: agora.toISOString() }) };
-    return comEvento(novo, retorno.remessaId, `Retorno de ${retorno.boas} boas e ${retorno.defeito} com defeito estornado`, agora);
+    return comEvento(novo, retorno.remessaId, `Retorno de ${textoBoas(retorno.boas)} e ${retorno.defeito.toLocaleString("pt-BR")} com defeito estornado`, agora);
   }
 
   function encerrarRemessa(estado, id, agora = new Date()) {
     exigirAberta(estado, id);
     const novo = { ...estado, remessas: alterar(estado.remessas, id, { status: "encerrada" }) };
     const { faltantes, valorCentavos } = resumo(novo, id);
-    return comEvento(novo, id, `Remessa encerrada. Faltantes: ${faltantes}. Valor: ${reais(valorCentavos)}`, agora);
+    return comEvento(novo, id, `Remessa encerrada. Faltantes: ${faltantes.toLocaleString("pt-BR")}. Valor: ${reais(valorCentavos)}`, agora);
   }
 
   const semAcerto = (estado, faccaoId) =>
@@ -297,7 +299,7 @@ globalThis.Regras = (() => {
   }
 
   return {
-    ErroRegra, confere, vazio, exemplo, pecas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
+    ErroRegra, confere, vazio, exemplo, pecas, textoBoas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
     criarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
     encerrarRemessa, semAcerto, gerarAcerto, marcarPago,
   };

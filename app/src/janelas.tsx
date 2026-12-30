@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as api from "./api";
 import { Campo, Escolha, Janela, useSessao } from "./base";
 import { ErroCampo } from "./erros";
-import { conferirPrazo, diasAte, lerInteiro, lerPreco, numero, pecas, reais } from "./formato";
+import { boas, conferirPrazo, diasAte, lerInteiro, lerPreco, numero, pecas, reais } from "./formato";
 
 interface Fechar { fechar: () => void }
 const contar = { inputMode: "numeric", className: "contar" } as const;
@@ -156,7 +156,7 @@ export function Estornar({ fechar, t }: Fechar & { t: api.Retorno }) {
       await api.estornarRetorno(t.id);
       fim("Retorno estornado");
     }}>
-      <p>{numero(t.boas)} boas e {numero(t.defeito)} com defeito voltam a ficar pendentes. O registro continua no histórico.</p>
+      <p>{boas(t.boas)} e {numero(t.defeito)} com defeito {t.boas + t.defeito === 1 ? "volta a ficar pendente" : "voltam a ficar pendentes"}. O registro continua no histórico.</p>
     </Janela>
   );
 }

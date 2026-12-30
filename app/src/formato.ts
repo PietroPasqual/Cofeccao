@@ -2,6 +2,8 @@ import { ErroCampo } from "./erros";
 
 export const numero = (n: number) => n.toLocaleString("pt-BR");
 export const pecas = (n: number) => `${numero(n)} ${n === 1 ? "peça" : "peças"}`;
+export const boas = (n: number) => `${numero(n)} ${n === 1 ? "boa" : "boas"}`;
+export const faltantes = (n: number) => `${numero(n)} ${n === 1 ? "faltante" : "faltantes"}`;
 export const reais = (centavos: number) =>
   `R$\u00a0${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

@@ -1,9 +1,9 @@
 import * as api from "../api";
 import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
-import { dataCurta, numero, reais } from "../formato";
+import { boas, dataCurta, numero, reais } from "../formato";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
-  <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}</a><span>{numero(r.boas)} boas a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
+  <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}</a><span>{boas(r.boas)} a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
 );
 
 function porFaccao(lista: api.Remessa[]) {
@@ -15,7 +15,7 @@ function porFaccao(lista: api.Remessa[]) {
 const resumo = (nome: string, total: number, itens: api.Remessa[]) =>
   [
     `Acerto: ${nome}`,
-    ...itens.map((r) => `${r.modelo}: ${numero(r.boas)} boas x ${reais(r.preco_centavos)} = ${reais(r.valor_centavos)} (enviadas ${numero(r.quantidade)}, defeito ${numero(r.defeito)}, faltantes ${numero(r.faltantes)})`),
+    ...itens.map((r) => `${r.modelo}: ${boas(r.boas)} x ${reais(r.preco_centavos)} = ${reais(r.valor_centavos)} (enviadas ${numero(r.quantidade)}, defeito ${numero(r.defeito)}, faltantes ${numero(r.faltantes)})`),
     `Total: ${reais(total)}`,
   ].join("\n").replaceAll("\u00a0", " ");
 

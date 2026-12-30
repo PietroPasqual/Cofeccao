@@ -57,6 +57,7 @@ svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColo
 main:focus { outline: none; }
 .largura { width: 100%; max-width: 1152px; margin-inline: auto; padding-inline: 16px; }
 .suave { color: var(--texto-suave); }
+.quem .suave, .linha p, .faixa p { overflow-wrap: anywhere; }
 
 .topo { background: var(--principal-forte); color: var(--sobre-cor); }
 .topo .largura { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 60px; }
@@ -74,18 +75,19 @@ nav svg { display: none; }
 main { flex: 1; }
 .faixa { background: var(--superficie); border-bottom: 1px solid var(--linha); padding-block: 24px; }
 .faixa .bloco { gap: 6px; }
-.numeros { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; }
-.numeros > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.numeros { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 24px; }
+.numeros > div { display: flex; flex: 1 1 5rem; min-width: min-content; flex-direction: column-reverse; justify-content: flex-end; }
+.numeros > :last-child { flex: none; }
 .numeros dt { color: var(--texto-suave); }
-.numeros dd { font: 600 2rem/1.1 var(--fonte-titulo); font-variant-numeric: tabular-nums; }
-.numeros .destaque { grid-column: 1 / -1; }
+.numeros dd { font: 600 2rem/1.1 var(--fonte-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.numeros .destaque { flex-basis: 100%; }
 .numeros .destaque dt { color: var(--texto); font-size: 1.125rem; }
-.numeros .destaque dd { font-size: 4.5rem; line-height: 0.95; }
+.numeros .destaque dd { font-size: clamp(3rem, 20vw, 4.5rem); line-height: 0.95; }
 .numeros .alerta dd { color: var(--atraso); }
 .geral { display: grid; gap: 10px; min-height: 84px; margin-top: 24px; align-content: start; }
 .geral .pecas { height: 28px; }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.conteudo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 24px 40px; }
+.conteudo { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; padding-block: 24px 40px; }
 .pilha { display: grid; gap: 28px; align-content: start; }
 .bloco { display: grid; gap: 12px; align-content: start; }
 .painel { padding: 20px 16px; background: var(--superficie); border-radius: var(--raio-superficie); box-shadow: var(--elevacao); gap: 20px; }
@@ -110,14 +112,15 @@ button svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
 .nova { min-height: 56px; font-size: 1.125rem; }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .decisao button { flex: 1 1 auto; min-height: 56px; }
-.filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
 .filtros button { color: var(--texto); font-weight: 500; padding-inline: 14px; }
 .filtros button[aria-pressed="true"] { background: var(--principal); border-color: var(--principal); color: var(--sobre-cor); }
 
 .lista { background: var(--superficie); border-radius: var(--raio-superficie); box-shadow: var(--elevacao); }
 .lista > li { padding: 16px; }
 .lista > li + li { border-top: 1px solid var(--linha); }
-.linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.linha > :first-child { flex: 1 1 7rem; }
 .linha > :last-child { flex: none; }
 .lista a.remessa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; margin: -16px; padding: 16px; color: inherit; text-decoration: none; border-radius: var(--raio-superficie); }
 .lista a.remessa:hover { background: var(--principal-suave); }
@@ -129,7 +132,7 @@ button svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
 .andamento > :last-child { grid-column: 1 / -1; }
 .prazo, .selo { justify-self: end; padding: 2px 8px; border-radius: var(--raio); background: var(--pano); font-weight: 600; white-space: nowrap; }
 .prazo.atrasada { background: var(--atraso-suave); color: var(--atraso); }
-.faixa .prazo { margin-right: 4px; }
+.faixa .prazo { display: inline-block; margin-right: 8px; white-space: normal; }
 .selo { justify-self: start; width: fit-content; }
 .selo.pago { background: var(--sucesso-suave); color: var(--sucesso-texto); }
 .valor { font-family: var(--fonte-titulo); font-weight: 600; font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -151,9 +154,9 @@ button svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
 .pecas .faltantes { background: repeating-linear-gradient(135deg, var(--atraso) 0 4px, var(--atraso-suave) 4px 8px); }
 .grande .pecas { height: 44px; border-radius: 4px; }
 .grande .pecas .pendentes { background-size: calc(100% - 12px) 3px, auto; }
-.contagem { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
+.contagem { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
 .contagem dt { white-space: nowrap; }
-.contagem dd { font: 600 2.25rem/1.1 var(--fonte-titulo); font-variant-numeric: tabular-nums; }
+.contagem dd { font: 600 clamp(1.25rem, 7.5vw, 2.25rem)/1.1 var(--fonte-titulo); font-variant-numeric: tabular-nums; }
 .contagem dt::before, .legenda span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--cor); }
 .contagem .boas, .legenda .boas { --cor: var(--sucesso); }
 .contagem .defeito, .legenda .defeito { --cor: var(--defeito); }
@@ -170,7 +173,9 @@ button svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
 .falha svg { color: var(--atraso); margin-top: 2px; }
 .carregando { display: grid; align-content: start; gap: 10px; color: var(--texto-suave); }
 .carregando::after { content: ""; height: 2px; width: min(240px, 100%); background: repeating-linear-gradient(90deg, var(--costura) 0 9px, transparent 9px 15px); }
-.faixa .carregando { min-height: 260px; }
+.reserva { display: grid; }
+.reserva > * { grid-area: 1 / 1; }
+.reserva .numeros { visibility: hidden; }
 .rodape { padding-block: 16px calc(76px + 16px + env(safe-area-inset-bottom, 0px)); color: var(--texto-suave); }
 .rodape .texto { color: var(--texto-suave); padding-left: 0; margin-right: 12px; }
 
@@ -207,8 +212,9 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 .acesso form button { width: 100%; }
 
 @media (max-width: 639px) {
+  html { scroll-padding-bottom: 80px; }
   nav { position: fixed; inset: auto 0 0; z-index: 1; background: var(--superficie); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom, 0); }
-  nav a { flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 64px; padding-inline: 2px; font-size: 0.875rem; line-height: 1.2; }
+  nav a { flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 64px; padding-inline: 2px; font-size: min(0.875rem, 4.4vw); line-height: 1.2; }
   nav svg { display: block; }
   .topo nav a:not([aria-current]) { color: var(--texto-suave); }
   .topo nav a[aria-current] { color: var(--principal); box-shadow: inset 0 4px var(--principal); }
@@ -217,8 +223,9 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 @media (min-width: 640px) {
   .topo nav { margin-right: -16px; }
   .largura { padding-inline: 24px; }
-  .numeros { grid-template-columns: minmax(0, 1fr) auto auto; gap: 48px; align-items: end; }
-  .numeros .destaque { grid-column: auto; }
+  .numeros { align-items: end; justify-content: flex-start; }
+  .numeros > div, .numeros .destaque { flex: none; }
+  .numeros .destaque { margin-right: auto; }
   .numeros .destaque dd { font-size: 5.5rem; }
   .numeros dd { font-size: 2.5rem; }
   .geral { min-height: 80px; }
@@ -230,7 +237,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   .filtros { display: flex; }
   .quem { grid-column: 1; }
   .remessa .prazo { grid-column: 2; justify-self: end; }
-  .contagem { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; }
+  .contagem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lista > li { padding: 18px 24px; }
   .lista a.remessa { margin: -18px -24px; padding: 18px 24px; }
   .rodape { padding-bottom: 24px; }
@@ -241,6 +248,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 @media (min-width: 900px) {
   h1 { font-size: 2.5rem; }
   .faixa { padding-block: 32px; }
+  .numeros { gap: 16px 48px; }
   .conteudo { padding-block: 32px 48px; }
   .nova, .nova + .bloco { grid-area: 1 / 1; }
   .nova { justify-self: end; align-self: start; z-index: 1; }
