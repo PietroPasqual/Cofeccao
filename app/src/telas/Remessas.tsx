@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
 import { Barra, BotaoAcao, Carregando, Carretel, Faixa, Icone, ListaRemessas, Vivo, useDados, useSessao } from "../base";
@@ -58,6 +58,8 @@ const Manchete = ({ n }: { n: number }) => (
   <h1 className="manchete"><span><Vivo>{n ? pecas(n) : "Nenhuma peça"}</Vivo></span> {n > 1 ? "estão" : "está"} com as facções</h1>
 );
 
+const URGENTES = 20;
+
 export function Inicio() {
   const { membro } = useSessao();
   const p = useDados(() => api.painel(membro.empresa_id), "painel");
@@ -85,8 +87,8 @@ export function Inicio() {
         <Proximo>
           <section className="bloco">
             <h2>Remessas abertas</h2>
-            {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados} /> : <Vazio>Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.</Vazio>}
-            {dados?.length === api.LIMITE && <p className="suave">Mostrando as {api.LIMITE} com entrega mais próxima. Baixe a planilha em <a href="#remessas">Remessas</a> para ver todas.</p>}
+            {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados.slice(0, URGENTES)} /> : <Vazio>Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.</Vazio>}
+            {dados && dados.length > URGENTES && <p>Estas são as {URGENTES} mais urgentes. <a href="#remessas">Ver todas as abertas</a></p>}
           </section>
         </Proximo>
       </div>
@@ -96,14 +98,54 @@ export function Inicio() {
 
 const FILTROS: [api.Filtro, string][] = [["abertas", "Abertas"], ["atrasadas", "Atrasadas"], ["encerradas", "Encerradas"], ["todas", "Todas"]];
 
+function lerEndereco(): { filtro: api.Filtro; busca: string } {
+  const [, filtro, busca = ""] = location.hash.split("/");
+  try {
+    return { filtro: FILTROS.find(([f]) => f === filtro)?.[0] ?? "abertas", busca: decodeURIComponent(busca) };
+  } catch {
+    return { filtro: "abertas", busca: "" };
+  }
+}
+
+function Busca({ valor, buscar }: { valor: string; buscar: (texto: string) => void }) {
+  const id = useId();
+  const [texto, setTexto] = useState(valor);
+  const relogio = useRef(0);
+  useEffect(() => () => clearTimeout(relogio.current), []);
+  return (
+    <div className="campo">
+      <label htmlFor={id}>Buscar facção ou modelo</label>
+      <input id={id} type="search" autoComplete="off" enterKeyHint="search" maxLength={60} value={texto} onChange={({ target: { value } }) => {
+        setTexto(value);
+        clearTimeout(relogio.current);
+        relogio.current = window.setTimeout(() => buscar(value.trim()), value ? 300 : 0);
+      }} />
+    </div>
+  );
+}
+
 export function Remessas() {
   const { membro } = useSessao();
-  const [filtro, setFiltro] = useState<api.Filtro>(() => FILTROS.find(([f]) => location.hash === `#remessas/${f}`)?.[0] ?? "abertas");
-  const filtrar = (f: api.Filtro) => {
-    history.replaceState(null, "", `#remessas/${f}`);
-    setFiltro(f);
+  const [{ filtro, busca }, setPedido] = useState(lerEndereco);
+  const [vez, setVez] = useState(0);
+  const pedir = (f: api.Filtro, texto: string) => {
+    history.replaceState(null, "", `#remessas/${f}${texto && `/${encodeURIComponent(texto)}`}`);
+    setPedido({ filtro: f, busca: texto });
   };
-  const { dados, erro, tentar } = useDados(() => api.remessas(membro.empresa_id, filtro), filtro);
+  useEffect(() => {
+    const ler = () => {
+      if (!/^#remessas(\/|$)/.test(location.hash)) return;
+      setPedido(lerEndereco());
+      setVez((n) => n + 1);
+    };
+    addEventListener("hashchange", ler);
+    return () => removeEventListener("hashchange", ler);
+  }, []);
+  const { dados, erro, tentar } = useDados(() => api.remessas(membro.empresa_id, filtro, busca), busca ? `${filtro}/${busca}` : filtro);
+  const ultima = useRef<{ filtro: api.Filtro; dados: api.Remessa[] }>(undefined);
+  if (dados) ultima.current = { filtro, dados };
+  const lista = dados ?? (!erro && ultima.current?.filtro === filtro ? ultima.current.dados : undefined);
+  const nome = FILTROS.find(([f]) => f === filtro)![1].toLowerCase();
   return (
     <>
       <Faixa titulo="Remessas" />
@@ -111,10 +153,14 @@ export function Remessas() {
         <Proximo>
           <section className="bloco">
             <div className="acoes filtros" role="group" aria-label="Filtrar por situação">
-              {FILTROS.map(([f, nome]) => <button key={f} type="button" aria-pressed={f === filtro} onClick={() => filtrar(f)}>{nome}</button>)}
+              {FILTROS.map(([f, rotulo]) => <button key={f} type="button" aria-pressed={f === filtro} onClick={() => pedir(f, busca)}>{rotulo}</button>)}
             </div>
-            {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados} /> : <Vazio>Nenhuma remessa nesta situação.</Vazio>}
-            {dados?.length === api.LIMITE && <p className="suave">Mostrando {api.LIMITE}. Baixe a planilha para ver todas.</p>}
+            <Busca key={vez} valor={busca} buscar={(texto) => pedir(filtro, texto)} />
+            <p className="suave achados" role="status">{busca && dados && dados.length > 0 && `${numero(dados.length)} ${dados.length === 1 ? "remessa encontrada" : "remessas encontradas"}`}</p>
+            {!lista ? <Carregando erro={erro} tentar={tentar} /> : lista.length ? <ListaRemessas lista={lista} />
+              : !busca ? <Vazio>Nenhuma remessa nesta situação.</Vazio>
+              : <div className="vazio"><p>Nada com “{busca}” em {nome}.</p>{filtro !== "todas" && <button type="button" onClick={() => pedir("todas", busca)}>Buscar em todas</button>}</div>}
+            {dados?.length === api.LIMITE && <p className="suave">Mostrando {api.LIMITE}. Use a busca ou baixe a planilha para ver as outras.</p>}
           </section>
           <div className="acoes"><BotaoAcao acao={async () => baixarCsv(await api.todasRemessas(membro.empresa_id))}>Baixar planilha</BotaoAcao></div>
         </Proximo>

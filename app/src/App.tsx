@@ -16,14 +16,12 @@ const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acer
 function useRota() {
   const [rota, setRota] = useState(() => location.hash.slice(1));
   const alturas = useRef(new Map<string, number>());
-  const atual = useRef(rota);
   useEffect(() => {
     history.scrollRestoration = "manual";
-    const mudar = () => {
-      const de = atual.current;
+    const mudar = (e: HashChangeEvent) => {
+      const de = new URL(e.oldURL).hash.slice(1);
       const para = location.hash.slice(1);
       alturas.current.set(de, scrollY);
-      atual.current = para;
       trocarTela(de, para, () => setRota(para));
     };
     addEventListener("hashchange", mudar);
@@ -66,12 +64,12 @@ function Conta({ usuario }: { usuario: string }) {
   }, [usuario]);
   useEffect(buscar, [buscar]);
   if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
-  return membro ? <Painel membro={membro} /> : <CriarEmpresa pronto={buscar} />;
+  return membro ? <Painel usuario={usuario} membro={membro} /> : <CriarEmpresa pronto={buscar} />;
 }
 
 const ESPERA_AVISO = 2500;
 
-function Painel({ membro }: { membro: api.Membro }) {
+function Painel({ usuario, membro }: { usuario: string; membro: api.Membro }) {
   const { rota, alturaDe } = useRota();
   const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
@@ -152,7 +150,7 @@ function Painel({ membro }: { membro: api.Membro }) {
   const id = idDe(rota);
   const atual = id ? "remessas" : (MENU.find(([r]) => r === rota.split("/")[0])?.[0] ?? "inicio");
   return (
-    <Sessao value={{ membro, versao, ...sessao }}>
+    <Sessao value={{ usuario, membro, versao, ...sessao }}>
       <header className="topo">
         <div className="largura">
           <a className="marca" href="#inicio"><Marca />Alinhavo</a>

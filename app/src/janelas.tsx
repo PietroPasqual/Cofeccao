@@ -30,6 +30,20 @@ export function NovaFaccao({ fechar }: Fechar) {
   );
 }
 
+export function EditarFaccao({ fechar, f }: Fechar & { f: api.Faccao }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Editar facção" botao="Salvar facção" fechar={fechar} enviar={async (d) => {
+      if (!/[\p{L}\p{N}]/u.test(d("nome"))) throw new ErroCampo("Digite o nome da facção.", "nome");
+      await api.mudarFaccao(f.id, { nome: d("nome"), contato: d("contato") || null });
+      fim("Facção salva");
+    }}>
+      <Campo nome="nome" rotulo="Nome" maxLength={80} defaultValue={f.nome} />
+      <Campo nome="contato" rotulo="WhatsApp (opcional)" inputMode="tel" maxLength={40} defaultValue={f.contato ?? ""} />
+    </Janela>
+  );
+}
+
 export function NovoLote({ fechar }: Fechar) {
   const { membro } = useSessao();
   const fim = useFim(fechar);

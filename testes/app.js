@@ -148,7 +148,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
         await rota.continue().catch(() => {});
       };
       const pendentesNoAviso = (texto) => p.waitForFunction((t) => document.querySelector(".aviso").textContent === t && document.querySelector(".contagem .pendentes dd").innerText, texto).then((v) => v.jsonValue());
-      await p.waitForFunction(() => document.querySelector(".aviso").textContent === "");
+      await p.waitForFunction(() => document.querySelector(".aviso").textContent === "", null, { timeout: 10000 });
       await p.route("**/rest/v1/**", lenta);
       await botao("Registrar retorno").click();
       await campo("Boas").fill("3");
@@ -243,6 +243,56 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await p.getByRole("link", { name: "Voltar" }).click();
       await p.getByRole("heading", { name: "Remessas" }).waitFor();
       assert.equal(await botao("Encerradas").getAttribute("aria-pressed"), "true");
+    });
+    await passo("buscar por facção ou modelo, sem acento e com símbolo", async () => {
+      const busca = campo("Buscar facção ou modelo");
+      await botao("Todas").click();
+      for (const texto of ["faccao ANA", "basica", "Camiseta", "ana camis"]) {
+        await busca.fill(texto);
+        await ver("1 remessa encontrada");
+        await busca.fill("");
+        await p.locator(".achados:empty").waitFor({ state: "attached" });
+      }
+      for (const texto of [".", "%", "a,b", '")', "\\", "(["]) {
+        await busca.fill(texto);
+        await ver(`Nada com “${texto}” em todas.`);
+      }
+      await busca.fill("basica");
+      await ver("1 remessa encontrada");
+      await p.locator("a.remessa").click();
+      await ver("Histórico");
+      await p.getByRole("link", { name: "Voltar" }).click();
+      await ver("1 remessa encontrada");
+      assert.equal(await busca.inputValue(), "basica");
+      await botao("Abertas").click();
+      await ver("Nada com “basica” em abertas.");
+      await botao("Buscar em todas").click();
+      await ver("1 remessa encontrada");
+      await menu("Remessas");
+      await p.locator(".achados:empty").waitFor({ state: "attached" });
+      assert.equal(await busca.inputValue(), "");
+    });
+    await passo("histórico mostra quem fez", async () => {
+      await botao("Todas").click();
+      await p.locator("a.remessa").click();
+      await p.locator(".fio li", { hasText: "Remessa encerrada" }).getByText("por você").waitFor();
+    });
+    await passo("editar facção e recusar nome repetido", async () => {
+      await menu("Cadastros");
+      await botao("Adicionar facção").click();
+      await campo("Nome").fill("Facção do Beto");
+      await botao("Salvar facção").click();
+      await botao("Editar Facção do Beto").click();
+      assert.equal(await campo("Nome").inputValue(), "Facção do Beto");
+      await campo("Nome").fill("facção da ana");
+      await botao("Salvar facção").click();
+      await ver("Já existe uma facção com esse nome.");
+      assert.equal(await campo("Nome").getAttribute("aria-invalid"), "true");
+      await campo("Nome").fill("Ateliê do Beto");
+      await campo("WhatsApp (opcional)").fill("44 90000-0000");
+      await botao("Salvar facção").click();
+      await p.getByRole("heading", { name: "Ateliê do Beto" }).waitFor();
+      await ver("44 90000-0000");
     });
     await passo("sair, errar a senha e entrar de novo", async () => {
       await botao("Sair da conta").click();

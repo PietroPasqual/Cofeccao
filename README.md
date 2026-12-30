@@ -63,7 +63,8 @@ Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos test
 
 ## Falta para ter clientes
 
-- Configurar o envio de e-mail. Sem isso, só quem é da equipe no Supabase recebe o link para criar conta
+- Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, então a confirmação está desligada na versão de teste
+- Cópia de segurança diária e registro de erros
 - Ligar o captcha no login
 - Passar para planos pagos: o gratuito da Vercel não permite uso comercial, e o do Supabase pausa sem uso e não tem backup para baixar
 - Tirar o `noindex` de `app/vercel.json`, para o site aparecer no Google
@@ -72,4 +73,5 @@ Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos test
 
 - Abrir sem internet
 - Convidar operador pela tela
+- Corrigir lote cadastrado errado
 - Pedir a exclusão da conta pela tela

@@ -21,7 +21,7 @@ export interface Remessa {
   valor_centavos: number; atrasada: boolean; pago_em: string | null;
 }
 export interface Retorno { id: string; boas: number; defeito: number; estornado_em: string | null; criado_em: string }
-export interface Evento { id: number; tipo: string; dados: Record<string, unknown>; criado_em: string }
+export interface Evento { id: number; tipo: string; dados: Record<string, unknown>; criado_em: string; autor: "usuario" | "sistema"; criado_por: string | null }
 export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string }; itens: Remessa[] }
 export interface Painel { empresa_id: string; nome: string; atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador" }
@@ -69,8 +69,19 @@ export async function cadastros(empresa: string) {
   return { faccoes: f, lotes: comSaldo, temLote: algum.length > 0 };
 }
 
-export function remessas(empresa: string, filtro: Filtro) {
-  const q = resumos(empresa);
+const PARECIDAS: Record<string, string> = { a: "aáàâãä", e: "eéèêë", i: "iíìîï", o: "oóòôõö", u: "uúùûü", c: "cç", n: "nñ" };
+const parecida = (letra: string) => {
+  const grupo = PARECIDAS[letra];
+  return grupo ? `[${grupo}${grupo.toUpperCase()}]` : /[\p{L}\p{N}]/u.test(letra) ? letra : `\\${letra}`;
+};
+export const palavras = (busca: string) => busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+
+export function remessas(empresa: string, filtro: Filtro, busca = "") {
+  let q = resumos(empresa);
+  for (const palavra of palavras(busca)) {
+    const padrao = [...palavra].map(parecida).join("").replace(/["\\]/g, "\\$&");
+    q = q.or(`faccao.imatch."${padrao}",modelo.imatch."${padrao}"`);
+  }
   if (filtro === "abertas") return certo<Remessa[]>(q.eq("status", "aberta").order("prazo").order("id").limit(LIMITE));
   if (filtro === "atrasadas") return certo<Remessa[]>(q.eq("atrasada", true).order("prazo").order("id").limit(LIMITE));
   if (filtro === "encerradas") return certo<Remessa[]>(q.eq("status", "encerrada").order("encerrada_em", { ascending: false }).limit(LIMITE));
@@ -83,7 +94,7 @@ export const detalhe = (id: string) =>
   certo<(Remessa & { retornos: Retorno[]; eventos: Evento[] }) | null>(
     supabase
       .from("remessas_resumo")
-      .select("*,retornos(id,boas,defeito,estornado_em,criado_em),eventos(id,tipo,dados,criado_em)")
+      .select("*,retornos(id,boas,defeito,estornado_em,criado_em),eventos(id,tipo,dados,criado_em,autor,criado_por)")
       .eq("id", id)
       .order("criado_em", { referencedTable: "retornos", ascending: false })
       .order("id", { referencedTable: "eventos", ascending: false })
@@ -110,7 +121,7 @@ const rpc = <T = void>(nome: string, corpo: object) => certo<T>(supabase.rpc(nom
 export const criarEmpresa = (nome: string) => rpc<string>("criar_empresa", { p_nome: nome });
 export const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
   rpc<string>("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
-export const mudarFaccao = (id: string, ativa: boolean) => certo<null>(supabase.from("faccoes").update({ ativa }).eq("id", id));
+export const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<null>(supabase.from("faccoes").update(dados).eq("id", id));
 export const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
   rpc<string>("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
 export const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
@@ -135,13 +146,13 @@ const ERROS_LOGIN: Record<string, string> = {
   weak_password: "Use uma senha com pelo menos 8 caracteres.",
   email_address_invalid: "Confira o e-mail digitado.",
   validation_failed: "Confira o e-mail digitado.",
-  over_email_send_rate_limit: "Muitos e-mails enviados. Espere alguns minutos.",
+  over_email_send_rate_limit: "O limite de e-mails acabou por enquanto. Espere até 1 hora e tente de novo.",
   over_request_rate_limit: "Muitas tentativas. Espere alguns minutos.",
   email_address_not_authorized: "Nesta fase de teste, só os e-mails da equipe recebem o link.",
   signup_disabled: "Novas contas estão fechadas no momento.",
 };
-const erroLogin = (e: { code?: string | undefined; name: string }) =>
-  new ErroCampo(ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
+const erroLogin = (e: { code?: string | undefined; name: string; message: string }) =>
+  new ErroCampo(/after \d+ seconds?/.test(e.message) ? "Você acabou de pedir um e-mail. Espere 1 minuto e tente de novo." : ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
 
 export async function entrar(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });

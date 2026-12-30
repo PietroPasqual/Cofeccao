@@ -2,13 +2,13 @@ import { useState } from "react";
 import * as api from "../api";
 import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
 import { numero, pecas } from "../formato";
-import { NovaFaccao, NovoLote } from "../janelas";
+import { EditarFaccao, NovaFaccao, NovoLote } from "../janelas";
 
 export function Cadastros() {
   const { membro, mudou } = useSessao();
   const f = useDados(() => api.faccoes(membro.empresa_id), "faccoes");
   const l = useDados(() => api.lotes(membro.empresa_id), "lotes");
-  const [janela, setJanela] = useState<"faccao" | "lote" | null>(null);
+  const [janela, setJanela] = useState<"faccao" | "lote" | api.Faccao | null>(null);
   const fechar = () => setJanela(null);
   return (
     <>
@@ -21,10 +21,13 @@ export function Cadastros() {
               {f.dados.map((x) => (
                 <li key={x.id} className="linha">
                   <div><h3>{x.nome}</h3><p className="suave">{x.ativa ? x.contato || "Sem contato" : "Desativada, não recebe remessa nova"}</p></div>
-                  <BotaoAcao acao={async () => {
-                    await api.mudarFaccao(x.id, !x.ativa);
-                    mudou(x.ativa ? "Facção desativada" : "Facção ativada");
-                  }}>{x.ativa ? "Desativar" : "Ativar"}</BotaoAcao>
+                  <div className="acoes">
+                    <button type="button" aria-label={`Editar ${x.nome}`} onClick={() => setJanela(x)}>Editar</button>
+                    <BotaoAcao acao={async () => {
+                      await api.mudarFaccao(x.id, { ativa: !x.ativa });
+                      mudou(x.ativa ? "Facção desativada" : "Facção ativada");
+                    }}>{x.ativa ? "Desativar" : "Ativar"}</BotaoAcao>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -39,6 +42,7 @@ export function Cadastros() {
       </div>
       {janela === "faccao" && <NovaFaccao fechar={fechar} />}
       {janela === "lote" && <NovoLote fechar={fechar} />}
+      {janela && typeof janela === "object" && <EditarFaccao fechar={fechar} f={janela} />}
     </>
   );
 }

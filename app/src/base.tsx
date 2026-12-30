@@ -9,6 +9,7 @@ export const FRESCO = 30_000;
 export interface Lembranca { dados: unknown; versao: number; em: number }
 
 export interface Contexto {
+  usuario: string;
   membro: Membro;
   versao: number;
   mudou: (aviso?: string) => void;

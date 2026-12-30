@@ -21,6 +21,12 @@ function textoEvento({ tipo, dados: d }: api.Evento): string {
   }
 }
 
+function autorDe(e: api.Evento, usuario: string) {
+  if (e.autor === "sistema") return "pelo sistema";
+  if (!e.criado_por) return "por uma conta apagada";
+  return e.criado_por === usuario ? "por você" : "por outra pessoa da equipe";
+}
+
 type Aberta = "retorno" | "encerrar" | "corrigir" | "cancelar" | api.Retorno | null;
 const NOMES = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
 
@@ -28,7 +34,8 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  const [previa] = useState(useSessao().memoria.get(`previa-${id}`)?.dados as api.Remessa | undefined);
+  const { usuario, memoria } = useSessao();
+  const [previa] = useState(memoria.get(`previa-${id}`)?.dados as api.Remessa | undefined);
   const r = dados === undefined ? previa : dados;
   if (r === undefined) return <><Faixa titulo="Remessa" antes={<Voltar />}><p>&nbsp;</p><p style={{ visibility: "hidden" }}><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
   if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
@@ -83,7 +90,7 @@ export function Detalhe({ id }: { id: string }) {
           )}
           <section className="bloco">
             <h2>Histórico</h2>
-            {dados && <ul className="fio">{dados.eventos.map((e) => <li key={e.id}>{textoEvento(e)}<br /><span className="suave">{quando(e.criado_em)}</span></li>)}</ul>}
+            {dados && <ul className="fio">{dados.eventos.map((e) => <li key={e.id}>{textoEvento(e)}<br /><span className="suave">{quando(e.criado_em)}, {autorDe(e, usuario)}</span></li>)}</ul>}
           </section>
         </div>
       </div>

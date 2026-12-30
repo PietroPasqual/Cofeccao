@@ -25,4 +25,5 @@ function mensagem({ message, code }: ErroApi, status: number): string {
   return !code && status < 400 ? SEM_CONEXAO : "O sistema não respondeu. Tente de novo em instantes.";
 }
 
-export const traduzir = (erro: ErroApi, status = 0) => new ErroServidor(mensagem(erro, status), (erro.code === "P0001" && erro.hint) || undefined);
+export const traduzir = (erro: ErroApi, status = 0) =>
+  erro.code === "23505" && erro.message.includes("faccoes_nome") ? new ErroServidor("Já existe uma facção com esse nome.", "nome") : new ErroServidor(mensagem(erro, status), (erro.code === "P0001" && erro.hint) || undefined);
