@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { SEM_CONEXAO } from "./erros";
 import { hoje } from "./formato";
-import { Carregando, Icone, Marca, Sessao } from "./base";
+import { Carregando, FRESCO, Icone, Marca, Sessao } from "./base";
+import type { Lembranca } from "./base";
 import { idDe, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
@@ -78,7 +79,7 @@ function Painel({ membro }: { membro: api.Membro }) {
   const principal = useRef<HTMLElement>(null);
   const primeira = useRef(true);
   const sessao = useMemo(() => {
-    const memoria = new Map<string, unknown>();
+    const memoria = new Map<string, Lembranca>();
     const avisar = (texto: string) => {
       clearTimeout(relogio.current);
       setAviso(texto);
@@ -97,19 +98,24 @@ function Painel({ membro }: { membro: api.Membro }) {
     };
   }, []);
   useEffect(() => {
-    const voltar = () => document.visibilityState === "visible" && setVersao((n) => n + 1);
+    let saiu = Date.now();
+    const recarregar = () => setVersao((n) => n + 1);
+    const trocarAba = () => {
+      if (document.visibilityState === "hidden") saiu = Date.now();
+      else if (Date.now() - saiu > FRESCO) recarregar();
+    };
     let dia = hoje();
     const virada = setInterval(() => {
       if (hoje() === dia) return;
       dia = hoje();
       setVersao((n) => n + 1);
     }, 60_000);
-    document.addEventListener("visibilitychange", voltar);
-    addEventListener("online", voltar);
+    document.addEventListener("visibilitychange", trocarAba);
+    addEventListener("online", recarregar);
     return () => {
       clearInterval(virada);
-      document.removeEventListener("visibilitychange", voltar);
-      removeEventListener("online", voltar);
+      document.removeEventListener("visibilitychange", trocarAba);
+      removeEventListener("online", recarregar);
     };
   }, []);
   useEffect(() => {

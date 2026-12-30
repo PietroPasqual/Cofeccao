@@ -137,6 +137,7 @@ const ERROS_LOGIN: Record<string, string> = {
   validation_failed: "Confira o e-mail digitado.",
   over_email_send_rate_limit: "Muitos e-mails enviados. Espere alguns minutos.",
   over_request_rate_limit: "Muitas tentativas. Espere alguns minutos.",
+  email_address_not_authorized: "Nesta fase de teste, só os e-mails da equipe recebem o link.",
   signup_disabled: "Novas contas estão fechadas no momento.",
 };
 const erroLogin = (e: { code?: string | undefined; name: string }) =>

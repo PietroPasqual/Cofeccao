@@ -2,7 +2,7 @@
 
 Controle de remessas e acerto com facções: quantas peças saíram, quantas voltaram e quanto pagar.
 
-> **Situação:** versão simples, usada só pela confecção, funcionando no computador de desenvolvimento. Ainda não está publicada, e a ideia ainda não foi validada com clientes.
+> **Situação:** versão de teste no ar em https://alinhavo-confeccao.vercel.app, usada só pela confecção. A ideia ainda não foi validada com clientes. Use dados inventados.
 
 ## Como funciona
 
@@ -50,19 +50,23 @@ npm run testar
 
 O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada envio, na aba [Actions](https://github.com/PietroPasqual/Cofeccao/actions).
 
-## Falta para publicar
+## No ar
 
-- Criar o projeto no Supabase e hospedar o aplicativo, com os dois valores de `app/.env.example`
-- Trocar o `site_url` pelo endereço real e configurar o envio de e-mail
-- Exigir confirmação de e-mail e ligar o captcha e os limites de tentativa de login
-- Enviar os cabeçalhos de segurança pela hospedagem, com o endereço do Supabase no lugar de `SUPABASE_URL`:
+| Parte | Onde fica |
+| --- | --- |
+| Site | Vercel, projeto `alinhavo-confeccao`. Cada envio para a `main` atualiza o site |
+| Login e dados | Supabase, projeto `Confeccao` |
 
-```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self' SUPABASE_URL; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-Strict-Transport-Security: max-age=31536000
-Referrer-Policy: no-referrer
-X-Content-Type-Options: nosniff
-```
+O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
+
+Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao` antes de o site novo subir.
+
+## Falta para ter clientes
+
+- Configurar o envio de e-mail. Sem isso, só quem é da equipe no Supabase recebe o link para criar conta
+- Ligar o captcha no login
+- Passar para planos pagos: o gratuito da Vercel não permite uso comercial, e o do Supabase pausa sem uso e não tem backup para baixar
+- Tirar o `noindex` de `app/vercel.json`, para o site aparecer no Google
 
 ## Falta no produto
 

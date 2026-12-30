@@ -17,6 +17,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   p.setDefaultTimeout(5000);
   const erros = [];
   p.on("pageerror", (e) => erros.push(e.message));
+  p.on("console", (m) => /Content Security Policy/i.test(m.text()) && erros.push(m.text()));
   let n = 0;
   const passo = async (nome, acao) => {
     await acao();
@@ -172,6 +173,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await p.route("**/rest/v1/**", (rota) => rota.abort());
       await menu("Acertos");
       await ver("Pago em");
+      await p.evaluate(() => dispatchEvent(new Event("online")));
       await ver("Não deu para atualizar.");
       await p.unroute("**/rest/v1/**");
       await botao("Atualizar").click();
@@ -182,6 +184,26 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await p.unroute("**/rest/v1/**");
       await botao("Atualizar").click();
       await p.locator(".atraso").waitFor({ state: "detached" });
+    });
+    await passo("trocar de tela não busca de novo o que acabou de ler", async () => {
+      const pedidos = [];
+      const anotar = (r) => r.url().includes("/rest/v1/") && r.method() !== "OPTIONS" && pedidos.push(r.url());
+      for (const tela of ["Remessas", "Cadastros", "Acertos"]) {
+        await menu(tela);
+        await p.waitForTimeout(PAUSA);
+      }
+      p.on("request", anotar);
+      for (const tela of ["Remessas", "Cadastros", "Acertos"]) {
+        await menu(tela);
+        await p.waitForTimeout(PAUSA);
+      }
+      assert.deepEqual(pedidos, []);
+      await botao("Desfazer pagamento").click();
+      await ver("Falta pagar");
+      assert.ok(pedidos.length > 0);
+      await botao("Marcar como pago").click();
+      await ver("Pago em");
+      p.off("request", anotar);
     });
     await passo("filtro continua ao voltar da remessa", async () => {
       await menu("Remessas");

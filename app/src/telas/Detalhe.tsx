@@ -28,7 +28,7 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  const [previa] = useState(useSessao().memoria.get(`previa-${id}`) as api.Remessa | undefined);
+  const [previa] = useState(useSessao().memoria.get(`previa-${id}`)?.dados as api.Remessa | undefined);
   const r = dados === undefined ? previa : dados;
   if (r === undefined) return <><Faixa titulo="Remessa" antes={<Voltar />}><p>&nbsp;</p><p style={{ visibility: "hidden" }}><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
   if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;

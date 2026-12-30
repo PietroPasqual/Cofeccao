@@ -5,13 +5,16 @@ import { ErroCampo, ErroServidor } from "./erros";
 import { boas, faltantes, numero, pecas, prazo } from "./formato";
 import { useMudanca, veioDeLista } from "./movimento";
 
+export const FRESCO = 30_000;
+export interface Lembranca { dados: unknown; versao: number; em: number }
+
 export interface Contexto {
   membro: Membro;
   versao: number;
   mudou: (aviso?: string) => void;
   avisar: (texto: string) => void;
   marcar: (chave: string, velho: boolean) => void;
-  memoria: Map<string, unknown>;
+  memoria: Map<string, Lembranca>;
   recarregar: () => void;
 }
 export const Sessao = createContext<Contexto | null>(null);
@@ -20,7 +23,7 @@ export const useSessao = () => useContext(Sessao)!;
 export function useDados<T>(carregar: () => Promise<T>, chave: string) {
   const { versao, recarregar, marcar, memoria } = useSessao();
   type Estado = { chave: string; dados?: T; erro?: string };
-  const lembrado = (): Estado => (memoria.has(chave) ? { chave, dados: memoria.get(chave) as T } : { chave });
+  const lembrado = (): Estado => (memoria.has(chave) ? { chave, dados: memoria.get(chave)!.dados as T } : { chave });
   const [estado, setEstado] = useState<Estado>(lembrado);
   const funcao = useRef(carregar);
   funcao.current = carregar;
@@ -29,11 +32,13 @@ export function useDados<T>(carregar: () => Promise<T>, chave: string) {
     let vale = true;
     if (memoria.has(chave)) carregada.current = chave;
     setEstado((antes) => (antes.chave !== chave ? lembrado() : antes.erro && antes.dados === undefined ? { chave } : antes));
+    const antes = memoria.get(chave);
+    if (antes?.versao === versao && Date.now() - antes.em < FRESCO) return;
     funcao.current().then(
       (dados) => {
         if (!vale) return;
         carregada.current = chave;
-        memoria.set(chave, dados);
+        memoria.set(chave, { dados, versao, em: Date.now() });
         setEstado({ chave, dados });
         marcar(chave, false);
       },
@@ -295,7 +300,7 @@ export function ListaRemessas({ lista }: { lista: Remessa[] }) {
     <ul className="lista fichas">
       {lista.map((r) => (
         <li key={r.id} className={`${r.status === "aberta" ? "remetida" : r.status} ${r.atrasada ? "atrasada" : ""}`}>
-          <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, r)}>
+          <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}>
             <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
             <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
             <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}<span>{situacao(r)}</span></span>
