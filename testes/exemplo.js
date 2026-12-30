@@ -42,6 +42,11 @@ const CAPTURAS = process.env.CAPTURAS;
       await ver("Exemplo: nada fica salvo.");
       await ver("remessa atrasada");
       assert.match(await cartao("previsto até"), /R\$\s2\.262,80/);
+      const partes = await p.locator("a.remessa").evaluateAll((l) => l.map((r) => [...r.querySelectorAll(".pecas > span")].map((b) => Math.round((b.getBoundingClientRect().width / r.querySelector(".andamento").clientWidth) * 100))));
+      assert.equal(partes.length, 4);
+      for (const b of partes) assert.ok(b.reduce((t, x) => t + x, 0) >= 90, `a barra da lista não enche a linha: ${b}`);
+      assert.ok(partes[0][0] > 50 && partes[0][2] > 30, `a barra não mostra 90 de 150 boas: ${partes[0]}`);
+      assert.equal(partes[1][0], 0, "sem retorno, a barra não pode mostrar peça boa");
     });
     await passo("a previsão explica o total por facção", async () => {
       await menu("Acertos");

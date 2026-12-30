@@ -415,7 +415,7 @@ export function ListaRemessas({ lista }: { lista: Remessa[] }) {
           <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}>
             <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
             <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
-            <span className="andamento">{situacao(r)}</span>
+            <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}{situacao(r)}</span>
           </a>
         </li>
       ))}
