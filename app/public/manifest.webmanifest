@@ -1,11 +1,11 @@
 {
-  "name": "Remessa",
-  "short_name": "Remessa",
+  "name": "Alinhavo",
+  "short_name": "Alinhavo",
   "description": "Controle de remessas e acerto com facções",
   "lang": "pt-BR",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#edf2f7",
-  "theme_color": "#12304d",
+  "background_color": "#f9f6f7",
+  "theme_color": "#ffffff",
   "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

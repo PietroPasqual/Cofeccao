@@ -111,7 +111,7 @@ function Painel({ membro }: { membro: api.Membro }) {
     <Sessao value={{ membro, versao, ...sessao }}>
       <header className="topo">
         <div className="largura">
-          <a className="marca" href="#inicio"><Marca />Remessa</a>
+          <a className="marca" href="#inicio"><Marca />Alinhavo</a>
           <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>
         </div>
       </header>
