@@ -31,7 +31,7 @@ type Aberta = "retorno" | "encerrar" | "corrigir" | "cancelar" | api.Retorno | n
 const NOMES = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
 
 export function Detalhe({ id }: { id: string }) {
-  const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
+  const { dados, erro, tentar } = useDados(() => api.banco.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
   const { usuario, memoria } = useSessao();

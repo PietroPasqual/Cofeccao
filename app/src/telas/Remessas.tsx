@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import * as api from "../api";
 import { Barra, BotaoAcao, Carregando, Carretel, Faixa, Icone, ListaRemessas, Vivo, useDados, useSessao } from "../base";
 import { baixarCsv } from "../csv";
-import { numero, pecas, reais } from "../formato";
+import { diaMes, fimDaPrevisao, numero, pecas, reais } from "../formato";
 import { NovaFaccao, NovaRemessa, NovoLote } from "../janelas";
 
 const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: () => void }) => (
@@ -12,7 +12,7 @@ const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: (
 
 function Proximo({ children }: { children?: ReactNode }) {
   const { membro } = useSessao();
-  const { dados, erro, tentar } = useDados(() => api.cadastros(membro.empresa_id), "cadastros");
+  const { dados, erro, tentar } = useDados(() => api.banco.cadastros(membro.empresa_id), "cadastros");
   const [janela, setJanela] = useState<"faccao" | "lote" | "remessa" | null>(null);
   const fechar = () => setJanela(null);
   if (!dados) return <Carregando erro={erro} tentar={tentar} />;
@@ -62,8 +62,9 @@ const URGENTES = 20;
 
 export function Inicio() {
   const { membro } = useSessao();
-  const p = useDados(() => api.painel(membro.empresa_id), "painel");
-  const { dados, erro, tentar } = useDados(() => api.remessas(membro.empresa_id, "abertas"), "abertas");
+  const ate = fimDaPrevisao();
+  const p = useDados(() => api.banco.painel(membro.empresa_id, ate), `painel-${ate}`);
+  const { dados, erro, tentar } = useDados(() => api.banco.remessas(membro.empresa_id, "abertas"), "abertas");
   return (
     <>
       <div className="faixa"><div className="largura"><div className="retalho">
@@ -72,12 +73,14 @@ export function Inicio() {
           <ul className="numeros">
             <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><span>{p.dados.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</span><Icone nome="seta" /></a></li>
             <li><a href="#acertos"><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><span>a pagar</span><Icone nome="seta" /></a></li>
+            <li><a href="#acertos"><strong><Vivo>{reais(p.dados.previsto_centavos)}</Vivo></strong><span>previsto até {diaMes(ate)}</span><Icone nome="seta" /></a></li>
           </ul>
         ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
           <div className="reserva">
             <ul className="numeros" aria-hidden="true">
               <li><a><strong>0</strong><span>remessas atrasadas</span><Icone nome="seta" /></a></li>
               <li><a><strong>{reais(100000)}</strong><span>a pagar</span><Icone nome="seta" /></a></li>
+              <li><a><strong>{reais(100000)}</strong><span>previsto até {diaMes(ate)}</span><Icone nome="seta" /></a></li>
             </ul>
           </div>
         )}
@@ -141,7 +144,7 @@ export function Remessas() {
     addEventListener("hashchange", ler);
     return () => removeEventListener("hashchange", ler);
   }, []);
-  const { dados, erro, tentar } = useDados(() => api.remessas(membro.empresa_id, filtro, busca), busca ? `${filtro}/${busca}` : filtro);
+  const { dados, erro, tentar } = useDados(() => api.banco.remessas(membro.empresa_id, filtro, busca), busca ? `${filtro}/${busca}` : filtro);
   const ultima = useRef<{ filtro: api.Filtro; dados: api.Remessa[] }>(undefined);
   if (dados) ultima.current = { filtro, dados };
   const lista = dados ?? (!erro && ultima.current?.filtro === filtro ? ultima.current.dados : undefined);
@@ -162,7 +165,7 @@ export function Remessas() {
               : <div className="vazio"><p>Nada com “{busca}” em {nome}.</p>{filtro !== "todas" && <button type="button" onClick={() => pedir("todas", busca)}>Buscar em todas</button>}</div>}
             {dados?.length === api.LIMITE && <p className="suave">Mostrando {api.LIMITE}. Use a busca ou baixe a planilha para ver as outras.</p>}
           </section>
-          <div className="acoes"><BotaoAcao acao={async () => baixarCsv(await api.todasRemessas(membro.empresa_id))}>Baixar planilha</BotaoAcao></div>
+          <div className="acoes"><BotaoAcao acao={async () => baixarCsv(await api.banco.todasRemessas(membro.empresa_id))}>Baixar planilha</BotaoAcao></div>
         </Proximo>
       </div>
     </>

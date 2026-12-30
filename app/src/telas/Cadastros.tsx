@@ -6,8 +6,8 @@ import { EditarFaccao, NovaFaccao, NovoLote } from "../janelas";
 
 export function Cadastros() {
   const { membro, mudou } = useSessao();
-  const f = useDados(() => api.faccoes(membro.empresa_id), "faccoes");
-  const l = useDados(() => api.lotes(membro.empresa_id), "lotes");
+  const f = useDados(() => api.banco.faccoes(membro.empresa_id), "faccoes");
+  const l = useDados(() => api.banco.lotes(membro.empresa_id), "lotes");
   const [janela, setJanela] = useState<"faccao" | "lote" | api.Faccao | null>(null);
   const fechar = () => setJanela(null);
   return (
@@ -24,7 +24,7 @@ export function Cadastros() {
                   <div className="acoes">
                     <button type="button" aria-label={`Editar ${x.nome}`} onClick={() => setJanela(x)}>Editar</button>
                     <BotaoAcao acao={async () => {
-                      await api.mudarFaccao(x.id, { ativa: !x.ativa });
+                      await api.banco.mudarFaccao(x.id, { ativa: !x.ativa });
                       mudou(x.ativa ? "Facção desativada" : "Facção ativada");
                     }}>{x.ativa ? "Desativar" : "Ativar"}</BotaoAcao>
                   </div>

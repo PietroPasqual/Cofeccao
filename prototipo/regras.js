@@ -130,12 +130,20 @@ globalThis.Regras = (() => {
     };
   }
 
-  function criarFaccao(estado, { nome, contato }) {
+  function conferirFaccao(outras, nome, contato) {
     const limpo = String(nome ?? "").trim();
     if (!temLetra(limpo)) falhar("Digite o nome da facção.", "nome");
-    if (estado.faccoes.some((f) => f.nome.toLocaleLowerCase("pt-BR") === limpo.toLocaleLowerCase("pt-BR")))
+    if (outras.some((f) => f.nome.toLocaleLowerCase("pt-BR") === limpo.toLocaleLowerCase("pt-BR")))
       falhar("Já existe uma facção com esse nome.", "nome");
-    return incluir(estado, "faccoes", { nome: limpo, contato: String(contato ?? "").trim(), ativa: true });
+    return { nome: limpo, contato: String(contato ?? "").trim() };
+  }
+
+  const criarFaccao = (estado, { nome, contato }) =>
+    incluir(estado, "faccoes", { ...conferirFaccao(estado.faccoes, nome, contato), ativa: true });
+
+  function editarFaccao(estado, id, { nome, contato }) {
+    achar(estado.faccoes, id, "Facção");
+    return { ...estado, faccoes: alterar(estado.faccoes, id, conferirFaccao(estado.faccoes.filter((f) => f.id !== id), nome, contato)) };
   }
 
   function mudarFaccao(estado, id, ativa) {
@@ -300,7 +308,7 @@ globalThis.Regras = (() => {
 
   return {
     ErroRegra, confere, vazio, exemplo, pecas, textoBoas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
-    criarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
+    criarFaccao, editarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
     encerrarRemessa, semAcerto, gerarAcerto, marcarPago,
   };
 })();

@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { padroes } from "./busca";
 import { ErroCampo, SEM_CONEXAO, traduzir } from "./erros";
+import { previstoCentavos } from "./formato";
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE = import.meta.env.VITE_SUPABASE_CHAVE as string | undefined;
@@ -23,7 +25,8 @@ export interface Remessa {
 export interface Retorno { id: string; boas: number; defeito: number; estornado_em: string | null; criado_em: string }
 export interface Evento { id: number; tipo: string; dados: Record<string, unknown>; criado_em: string; autor: "usuario" | "sistema"; criado_por: string | null }
 export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string }; itens: Remessa[] }
-export interface Painel { empresa_id: string; nome: string; atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number }
+export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "preco_centavos" | "valor_centavos">;
+export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador" }
 export type Filtro = "abertas" | "atrasadas" | "encerradas" | "todas";
 
@@ -52,15 +55,23 @@ const resumos = (empresa: string) => supabase.from("remessas_resumo").select().e
 
 export const membro = async (usuario: string) =>
   (await certo<Membro[]>(supabase.from("membros").select("empresa_id,papel").eq("user_id", usuario).order("empresa_id").limit(1)))[0] ?? null;
-export const painel = (empresa: string) => certo<Painel>(supabase.from("painel").select().eq("empresa_id", empresa).single());
-export const faccoes = (empresa: string) =>
+const previsao = (empresa: string, ate: string) =>
+  todas<Previsto>(() => supabase.from("remessas_resumo").select("faccao_id,faccao,pendentes,preco_centavos,valor_centavos").eq("empresa_id", empresa).eq("status", "aberta").lte("prazo", ate).order("prazo").order("id"));
+async function painel(empresa: string, ate: string): Promise<Painel> {
+  const [agora, previstas] = await Promise.all([
+    certo<Omit<Painel, "previsto_centavos">>(supabase.from("painel").select("atrasadas,pecas_na_rua,a_pagar_centavos").eq("empresa_id", empresa).single()),
+    previsao(empresa, ate),
+  ]);
+  return { ...agora, previsto_centavos: previstoCentavos(previstas) };
+}
+const faccoes = (empresa: string) =>
   todas<Faccao>(() => supabase.from("faccoes").select("id,nome,contato,ativa").eq("empresa_id", empresa).order("nome").order("id"));
 
 const saldos = (empresa: string) =>
   supabase.from("lotes_saldo").select("id,modelo,quantidade,saldo").eq("empresa_id", empresa).order("criado_em", { ascending: false }).order("id");
-export const lotes = (empresa: string) => todas<Lote>(() => saldos(empresa));
+const lotes = (empresa: string) => todas<Lote>(() => saldos(empresa));
 
-export async function cadastros(empresa: string) {
+async function cadastros(empresa: string) {
   const [f, comSaldo, algum] = await Promise.all([
     faccoes(empresa),
     todas<Lote>(() => saldos(empresa).gt("saldo", 0)),
@@ -69,28 +80,18 @@ export async function cadastros(empresa: string) {
   return { faccoes: f, lotes: comSaldo, temLote: algum.length > 0 };
 }
 
-const PARECIDAS: Record<string, string> = { a: "aáàâãä", e: "eéèêë", i: "iíìîï", o: "oóòôõö", u: "uúùûü", c: "cç", n: "nñ" };
-const parecida = (letra: string) => {
-  const grupo = PARECIDAS[letra];
-  return grupo ? `[${grupo}${grupo.toUpperCase()}]` : /[\p{L}\p{N}]/u.test(letra) ? letra : `\\${letra}`;
-};
-export const palavras = (busca: string) => busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-
-export function remessas(empresa: string, filtro: Filtro, busca = "") {
+function remessas(empresa: string, filtro: Filtro, busca = "") {
   let q = resumos(empresa);
-  for (const palavra of palavras(busca)) {
-    const padrao = [...palavra].map(parecida).join("").replace(/["\\]/g, "\\$&");
-    q = q.or(`faccao.imatch."${padrao}",modelo.imatch."${padrao}"`);
-  }
+  for (const p of padroes(busca)) q = q.or(`faccao.imatch."${p}",modelo.imatch."${p}"`);
   if (filtro === "abertas") return certo<Remessa[]>(q.eq("status", "aberta").order("prazo").order("id").limit(LIMITE));
   if (filtro === "atrasadas") return certo<Remessa[]>(q.eq("atrasada", true).order("prazo").order("id").limit(LIMITE));
   if (filtro === "encerradas") return certo<Remessa[]>(q.eq("status", "encerrada").order("encerrada_em", { ascending: false }).limit(LIMITE));
   return certo<Remessa[]>(q.order("criado_em", { ascending: false }).limit(LIMITE));
 }
 
-export const todasRemessas = (empresa: string) => todas<Remessa>(() => resumos(empresa).order("criado_em").order("id"));
+const todasRemessas = (empresa: string) => todas<Remessa>(() => resumos(empresa).order("criado_em").order("id"));
 
-export const detalhe = (id: string) =>
+const detalhe = (id: string) =>
   certo<(Remessa & { retornos: Retorno[]; eventos: Evento[] }) | null>(
     supabase
       .from("remessas_resumo")
@@ -101,7 +102,7 @@ export const detalhe = (id: string) =>
       .maybeSingle(),
   );
 
-export async function acertos(empresa: string) {
+async function acertos(empresa: string) {
   const gerados = () =>
     supabase
       .from("acertos")
@@ -119,23 +120,33 @@ export async function acertos(empresa: string) {
 
 const rpc = <T = void>(nome: string, corpo: object) => certo<T>(supabase.rpc(nome, corpo));
 export const criarEmpresa = (nome: string) => rpc<string>("criar_empresa", { p_nome: nome });
-export const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
-  rpc<string>("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
-export const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<null>(supabase.from("faccoes").update(dados).eq("id", id));
-export const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
-  rpc<string>("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
-export const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
+const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
+  rpc("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
+const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<void>(supabase.from("faccoes").update(dados).eq("id", id));
+const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
+  rpc("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
+const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
   rpc<string>("criar_remessa", {
     p_faccao_id: d.faccao || null, p_lote_id: d.lote || null, p_quantidade: d.quantidade, p_preco_centavos: d.preco, p_prazo: d.prazo || null, p_chave: d.chave,
   });
-export const corrigirQuantidade = (id: string, quantidade: number) => rpc("corrigir_quantidade", { p_remessa_id: id, p_quantidade: quantidade });
-export const cancelarRemessa = (id: string) => rpc("cancelar_remessa", { p_remessa_id: id });
-export const registrarRetorno = (id: string, boas: number, defeito: number, chave: string) =>
-  rpc<string>("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
-export const estornarRetorno = (id: string) => rpc("estornar_retorno", { p_retorno_id: id });
-export const encerrarRemessa = (r: Remessa) => rpc("encerrar_remessa", { p_remessa_id: r.id, p_boas: r.boas, p_pendentes: r.pendentes });
-export const gerarAcerto = (faccao: string, total: number) => rpc<string>("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
-export const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
+const corrigirQuantidade = (id: string, quantidade: number) => rpc("corrigir_quantidade", { p_remessa_id: id, p_quantidade: quantidade });
+const cancelarRemessa = (id: string) => rpc("cancelar_remessa", { p_remessa_id: id });
+const registrarRetorno = (id: string, boas: number, defeito: number, chave: string) =>
+  rpc("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
+const estornarRetorno = (id: string) => rpc("estornar_retorno", { p_retorno_id: id });
+const encerrarRemessa = (r: Remessa) => rpc("encerrar_remessa", { p_remessa_id: r.id, p_boas: r.boas, p_pendentes: r.pendentes });
+const gerarAcerto = (faccao: string, total: number) => rpc("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
+const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
+
+const servidor = {
+  painel, previsao, faccoes, lotes, cadastros, remessas, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, criarRemessa,
+  corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, marcarPago,
+};
+export type Banco = typeof servidor;
+export let banco: Banco = servidor;
+export const usarExemplo = async () => {
+  banco = (await import("./exemplo")).criarExemplo();
+};
 
 const ERROS_LOGIN: Record<string, string> = {
   invalid_credentials: "E-mail ou senha não conferem.",

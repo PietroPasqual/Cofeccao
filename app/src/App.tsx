@@ -33,7 +33,21 @@ function useRota() {
 
 const VEIO_DE_LINK = /[?&#](error_code|code)=/.test(location.href);
 
-export function App() {
+const PARAMETROS = new URLSearchParams(location.search);
+
+export const App = () => (PARAMETROS.has("exemplo") ? <Exemplo /> : <Real />);
+
+function Exemplo() {
+  const [pronto, setPronto] = useState(false);
+  const [erro, setErro] = useState<string>();
+  useEffect(() => {
+    api.usarExemplo().then(() => setPronto(true), () => setErro(SEM_CONEXAO));
+  }, []);
+  if (!pronto) return <main className="largura conteudo"><Carregando erro={erro} tentar={() => location.reload()} /></main>;
+  return <Painel usuario="exemplo" membro={{ empresa_id: "exemplo", papel: "dono" }} exemplo />;
+}
+
+function Real() {
   const [usuario, setUsuario] = useState<string | null | undefined>(undefined);
   const [presa, setPresa] = useState(false);
   const [linkRuim, setLinkRuim] = useState(false);
@@ -51,7 +65,7 @@ export function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   if (usuario === undefined || presa) return <main className="largura conteudo"><Carregando erro={presa ? SEM_CONEXAO : undefined} tentar={() => location.reload()} /></main>;
-  if (!usuario) return <Entrar linkRuim={linkRuim} />;
+  if (!usuario) return <Entrar linkRuim={linkRuim} comecaEm={PARAMETROS.has("criar") ? "criar" : "entrar"} />;
   return trocandoSenha ? <NovaSenha pronto={() => setTrocandoSenha(false)} /> : <Conta key={usuario} usuario={usuario} />;
 }
 
@@ -69,7 +83,7 @@ function Conta({ usuario }: { usuario: string }) {
 
 const ESPERA_AVISO = 2500;
 
-function Painel({ usuario, membro }: { usuario: string; membro: api.Membro }) {
+function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Membro; exemplo?: boolean }) {
   const { rota, alturaDe } = useRota();
   const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
@@ -151,6 +165,7 @@ function Painel({ usuario, membro }: { usuario: string; membro: api.Membro }) {
   const atual = id ? "remessas" : (MENU.find(([r]) => r === rota.split("/")[0])?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, ...sessao }}>
+      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a href="/?criar">Criar conta</a></p></div>}
       <header className="topo">
         <div className="largura">
           <a className="marca" href="#inicio"><Marca />Alinhavo</a>
@@ -166,7 +181,7 @@ function Painel({ usuario, membro }: { usuario: string; membro: api.Membro }) {
         )}
         {id ? <Detalhe key={id} id={id} /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
       </main>
-      <footer className="rodape largura"><button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button></footer>
+      <footer className="rodape largura">{exemplo ? <a href="/">Sair do teste</a> : <button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button>}</footer>
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>
   );

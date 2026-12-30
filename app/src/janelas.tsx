@@ -21,7 +21,7 @@ export function NovaFaccao({ fechar }: Fechar) {
   return (
     <Janela titulo="Adicionar facção" botao="Salvar facção" fechar={fechar} enviar={async (d, chave) => {
       if (!d("nome")) throw new ErroCampo("Digite o nome da facção.", "nome");
-      await api.criarFaccao(membro.empresa_id, d("nome"), d("contato"), chave);
+      await api.banco.criarFaccao(membro.empresa_id, d("nome"), d("contato"), chave);
       fim("Facção salva");
     }}>
       <Campo nome="nome" rotulo="Nome" maxLength={80} />
@@ -35,7 +35,7 @@ export function EditarFaccao({ fechar, f }: Fechar & { f: api.Faccao }) {
   return (
     <Janela titulo="Editar facção" botao="Salvar facção" fechar={fechar} enviar={async (d) => {
       if (!/[\p{L}\p{N}]/u.test(d("nome"))) throw new ErroCampo("Digite o nome da facção.", "nome");
-      await api.mudarFaccao(f.id, { nome: d("nome"), contato: d("contato") || null });
+      await api.banco.mudarFaccao(f.id, { nome: d("nome"), contato: d("contato") || null });
       fim("Facção salva");
     }}>
       <Campo nome="nome" rotulo="Nome" maxLength={80} defaultValue={f.nome} />
@@ -52,7 +52,7 @@ export function NovoLote({ fechar }: Fechar) {
       if (!d("modelo")) throw new ErroCampo("Digite o modelo da peça.", "modelo");
       const quantidade = lerInteiro(d("quantidade"), "quantidade");
       if (quantidade < 1) throw new ErroCampo("Digite 1 ou mais.", "quantidade");
-      await api.criarLote(membro.empresa_id, d("modelo"), quantidade, chave);
+      await api.banco.criarLote(membro.empresa_id, d("modelo"), quantidade, chave);
       fim("Lote salvo");
     }}>
       <Campo nome="modelo" rotulo="Modelo da peça" maxLength={80} />
@@ -88,7 +88,7 @@ export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.
         const preco = lerPreco(d("preco"), "preco");
         conferirPrazo(d("prazo"), "prazo");
         const onde = location.hash;
-        const id = await api.criarRemessa({ faccao: d("faccaoId"), lote: d("loteId"), quantidade, preco, prazo: d("prazo"), chave });
+        const id = await api.banco.criarRemessa({ faccao: d("faccaoId"), lote: d("loteId"), quantidade, preco, prazo: d("prazo"), chave });
         fim("Remessa criada");
         if (location.hash === onde) location.hash = `remessa/${id}`;
       }}>
@@ -124,7 +124,7 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
         if (novo.boas + novo.defeito <= r.pendentes) setVai(novo);
       }}
       enviar={async (d, chave) => {
-      await api.registrarRetorno(r.id, lerInteiro(d("boas"), "boas"), lerInteiro(d("defeito"), "defeito"), chave);
+      await api.banco.registrarRetorno(r.id, lerInteiro(d("boas"), "boas"), lerInteiro(d("defeito"), "defeito"), chave);
       fim("Retorno registrado");
     }}>
       <div className="ensaio">
@@ -152,7 +152,7 @@ export function CorrigirQuantidade({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
   return (
     <Janela titulo="Corrigir quantidade enviada" botao="Salvar correção" fechar={fechar} enviar={async (d) => {
-      await api.corrigirQuantidade(r.id, lerInteiro(d("quantidade"), "quantidade"));
+      await api.banco.corrigirQuantidade(r.id, lerInteiro(d("quantidade"), "quantidade"));
       fim("Quantidade corrigida");
     }}>
       <Campo nome="quantidade" rotulo="Quantas peças saíram de verdade" defaultValue={r.quantidade} {...contar}
@@ -165,7 +165,7 @@ export function Encerrar({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
   return (
     <Janela titulo="Encerrar remessa" botao={r.pendentes ? "Encerrar mesmo assim" : "Encerrar"} fechar={fechar} enviar={async () => {
-      await api.encerrarRemessa(r);
+      await api.banco.encerrarRemessa(r);
       fim("Remessa encerrada");
     }}>
       <p>
@@ -180,7 +180,7 @@ export function Cancelar({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
   return (
     <Janela titulo="Cancelar remessa" botao="Cancelar remessa" perigo fechar={fechar} enviar={async () => {
-      await api.cancelarRemessa(r.id);
+      await api.banco.cancelarRemessa(r.id);
       fim("Remessa cancelada");
     }}>
       <p>{r.quantidade === 1 ? "A peça volta" : `As ${pecas(r.quantidade)} voltam`} ao saldo do lote.</p>
@@ -192,7 +192,7 @@ export function Estornar({ fechar, t }: Fechar & { t: api.Retorno }) {
   const fim = useFim(fechar);
   return (
     <Janela titulo="Estornar retorno" botao="Estornar" perigo fechar={fechar} enviar={async () => {
-      await api.estornarRetorno(t.id);
+      await api.banco.estornarRetorno(t.id);
       fim("Retorno estornado");
     }}>
       <p>{boas(t.boas)} e {numero(t.defeito)} com defeito {t.boas + t.defeito === 1 ? "volta a ficar pendente" : "voltam a ficar pendentes"}. O registro continua no histórico.</p>

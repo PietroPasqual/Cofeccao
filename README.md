@@ -61,6 +61,8 @@ O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Ve
 
 Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
 
+O botão "Testar sem criar conta" abre o sistema em `/?exemplo` com dados inventados. Ele usa as regras de `prototipo/regras.js`, roda só no aparelho da pessoa e não chama o Supabase.
+
 ## Falta para ter clientes
 
 - Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, então a confirmação está desligada na versão de teste

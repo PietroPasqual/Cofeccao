@@ -212,3 +212,12 @@ test("data com o ano errado e nome invisível são recusados", () => {
   for (const prazo of ["0205-02-05", "2099-01-01"]) assert.throws(() => R.criarRemessa(e, { ...dados, prazo }, AGORA), /Confira o ano/);
   for (const nome of ["\u200b", "...", "\t"]) assert.throws(() => R.criarFaccao(e, { nome }), /Digite o nome/);
 });
+
+test("editar facção troca nome e contato, mas não repete nome de outra", () => {
+  let e = R.criarFaccao(R.criarFaccao(R.vazio(), { nome: "Ana" }), { nome: "Beto" });
+  const id = e.faccoes[1].id;
+  e = R.editarFaccao(e, id, { nome: " Beto Silva ", contato: "44 90000-0000" });
+  assert.deepEqual(e.faccoes[1], { id, nome: "Beto Silva", contato: "44 90000-0000", ativa: true });
+  assert.throws(() => R.editarFaccao(e, id, { nome: "ANA" }), { campo: "nome" });
+  assert.equal(R.editarFaccao(e, id, { nome: "beto silva" }).faccoes[1].nome, "beto silva");
+});

@@ -50,6 +50,7 @@ async function testar(env) {
     const resultados = await Promise.all([
       rodar("Regras do protótipo e banco", ["--test", "testes/regras.test.js", "testes/banco.test.js"], env),
       rodar("Uso do aplicativo", ["testes/app.js"], env),
+      rodar("Uso sem conta", ["testes/exemplo.js"], env),
       rodar("Uso do protótipo", ["testes/fluxo.js"], env),
     ]);
     return resultados.every(Boolean);

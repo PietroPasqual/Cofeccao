@@ -11,12 +11,13 @@ const TEXTOS: Record<Modo, [string, string]> = {
   link: ["Criar uma senha nova", "Enviar link"],
 };
 
-const Porta = ({ children }: { children: ReactNode }) => (
+const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) => (
   <main className="porta">
     <div className="apresentacao">
       <p className="marca"><Marca />Alinhavo</p>
       <h1>Saiba onde está cada peça que saiu para costurar</h1>
       <p className="chamada">Quantas saíram, quantas voltaram e quanto pagar a cada facção.</p>
+      {testar && <a className="botao" href="/?exemplo">Testar sem criar conta</a>}
       <figure className="exemplo grande">
         <figcaption><span className="nome">Calça sarja</span><br /><span className="suave">Exemplo de remessa com 200 peças a R$&nbsp;2,50</span></figcaption>
         <Barra r={{ boas: 150, defeito: 6, pendentes: 44, faltantes: 0 }} />
@@ -32,9 +33,9 @@ const Porta = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
-export function Entrar({ linkRuim }: { linkRuim: boolean }) {
+export function Entrar({ linkRuim, comecaEm }: { linkRuim: boolean; comecaEm: "entrar" | "criar" }) {
   const email = useRef("");
-  const [modo, setModo] = useState<Modo>("entrar");
+  const [modo, setModo] = useState<Modo>(comecaEm);
   const [enviado, setEnviado] = useState("");
   const [titulo, botao] = TEXTOS[modo];
   const trocar = (m: Modo) => () => {
@@ -42,7 +43,7 @@ export function Entrar({ linkRuim }: { linkRuim: boolean }) {
     setModo(m);
   };
   return (
-    <Porta>
+    <Porta testar>
       {linkRuim && !enviado && <p className="erro" role="alert">Este link venceu ou foi aberto em outro aparelho. Entre com sua senha ou peça outro em Esqueci a senha.</p>}
       {enviado ? <div className="vazio" role="status"><p>{enviado}</p></div> : (
         <section className="bloco">

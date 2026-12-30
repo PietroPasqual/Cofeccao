@@ -29,6 +29,11 @@ export function lerPreco(texto: string, campo: string): number {
 const FUSO = "America/Sao_Paulo";
 export const hoje = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const somarDias = (data: string, dias: number) => new Date(Date.parse(data) + dias * 86_400_000).toISOString().slice(0, 10);
+export const fimDaPrevisao = () => somarDias(hoje(), 7);
+export const previstoCentavos = (lista: { valor_centavos: number; pendentes: number; preco_centavos: number }[]) =>
+  lista.reduce((t, r) => t + r.valor_centavos + r.pendentes * r.preco_centavos, 0);
+export const diaMes = (data: string) => data.split("-").reverse().slice(0, 2).join("/");
 export const dataCurta = (data: string) =>
   data.split("-").reverse().slice(0, data.slice(0, 4) === hoje().slice(0, 4) ? 2 : 3).join("/");
 export const quando = (iso: string) =>
