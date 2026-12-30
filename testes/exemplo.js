@@ -105,7 +105,7 @@ const CAPTURAS = process.env.CAPTURAS;
       await ficha.getByText("Pago em").waitFor();
       assert.match(await ficha.locator(".total").innerText(), /R\$\s6\.800,00/);
     });
-    await passo("busca, estorna, corrige, cancela e baixa a planilha", async () => {
+    await passo("busca, desfaz retorno, corrige, cancela e baixa a planilha", async () => {
       await menu("Remessas");
       await campo("Buscar facção ou modelo").fill("tres agulhas");
       await ver("1 remessa encontrada");
@@ -117,10 +117,10 @@ const CAPTURAS = process.env.CAPTURAS;
       await clicar("Registrar retorno");
       await campo("Boas").fill("5");
       await clicar("Registrar");
-      await clicar("Estornar");
+      await clicar("Desfazer");
       await p.waitForTimeout(650);
-      await p.locator("dialog").getByRole("button", { name: "Estornar" }).click();
-      await ver("Estornado");
+      await p.locator("dialog").getByRole("button", { name: "Desfazer retorno" }).click();
+      await ver("Desfeito");
       await clicar("Cancelar remessa");
       await p.waitForTimeout(650);
       await p.locator("dialog button.perigo").click();

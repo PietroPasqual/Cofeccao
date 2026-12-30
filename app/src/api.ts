@@ -178,8 +178,8 @@ export const usarExemplo = async () => {
 const ERROS_LOGIN: Record<string, string> = {
   invalid_credentials: "E-mail ou senha não conferem.",
   email_not_confirmed: "Confirme seu e-mail pelo link que enviamos.",
-  user_already_exists: "Este e-mail já tem conta. Toque em Entrar.",
-  email_exists: "Este e-mail já tem conta. Toque em Entrar.",
+  user_already_exists: "Este e-mail já tem conta. Toque em Já tenho conta.",
+  email_exists: "Este e-mail já tem conta. Toque em Já tenho conta.",
   same_password: "Use uma senha diferente da atual.",
   weak_password: "Use uma senha com pelo menos 8 caracteres.",
   email_address_invalid: "Confira o e-mail digitado.",

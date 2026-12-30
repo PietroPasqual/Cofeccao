@@ -61,7 +61,7 @@ export function Entrar({ linkRuim, comecaEm }: { linkRuim: boolean; comecaEm: "e
               else if (!(await api.criarConta(endereco, d("senha")))) setEnviado("Enviamos um link para confirmar seu e-mail. Abra neste mesmo aparelho.");
             }
           }}>
-            <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" defaultValue={email.current} />
+            <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" defaultValue={email.current} {...(modo === "link" ? { ajuda: "Vamos enviar um link para você criar a senha nova." } : {})} />
             {modo !== "link" && <Campo nome="senha" rotulo="Senha" type="password" autoComplete={modo === "criar" ? "new-password" : "current-password"} {...(modo === "criar" ? { ajuda: "Pelo menos 8 caracteres." } : {})} />}
           </Formulario>
         </section>

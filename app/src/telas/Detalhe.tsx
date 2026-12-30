@@ -12,7 +12,7 @@ function textoEvento({ tipo, dados: d }: api.Evento): string {
     case "quantidade_corrigida": return `Quantidade corrigida de ${n(d.antes)} para ${n(d.depois)}`;
     case "remessa_cancelada": return "Remessa cancelada";
     case "retorno_registrado": return `Retorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
-    case "retorno_estornado": return `Estorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
+    case "retorno_estornado": return `Retorno desfeito: ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
     case "remessa_encerrada": return `Remessa encerrada. Faltantes: ${n(d.faltantes)}`;
     case "acerto_gerado": return "Incluída no acerto";
     case "acerto_desfeito": return "Retirada do acerto";
@@ -42,6 +42,7 @@ export function Detalhe({ id }: { id: string }) {
   if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a className="botao" href="#remessas">Ver todas as remessas</a></div></>;
   const esperando = <Carregando erro={erro} tentar={tentar} />;
   const aberta = r.status === "aberta";
+  const voltou = r.boas + r.defeito > 0;
   return (
     <>
       <Faixa titulo={r.faccao} aba={`${r.faccao}, ${r.modelo}`} antes={<Voltar />}>
@@ -73,7 +74,7 @@ export function Detalhe({ id }: { id: string }) {
                 {dados.retornos.map((t) => (
                   <li key={t.id} className="linha">
                     <span className={t.estornado_em ? "riscado suave" : ""}>{boas(t.boas)}, {numero(t.defeito)} com defeito<br /><span className="suave">{quando(t.criado_em)}</span></span>
-                    {t.estornado_em ? <span className="suave">Estornado</span> : aberta ? <button type="button" onClick={() => setJanela(t)}>Estornar</button> : <span />}
+                    {t.estornado_em ? <span className="suave">Desfeito</span> : aberta ? <button type="button" onClick={() => setJanela(t)}>Desfazer</button> : <span />}
                   </li>
                 ))}
               </ul>
@@ -86,8 +87,9 @@ export function Detalhe({ id }: { id: string }) {
               <h2>Algo está errado?</h2>
               <div className="acoes">
                 <button type="button" onClick={() => setJanela("corrigir")}>Corrigir quantidade enviada</button>
-                <button type="button" className="perigo" onClick={() => setJanela("cancelar")}>Cancelar remessa</button>
+                {!voltou && <button type="button" className="perigo" onClick={() => setJanela("cancelar")}>Cancelar remessa</button>}
               </div>
+              {voltou && <p className="suave">Para cancelar a remessa, desfaça antes o que está em “O que voltou”.</p>}
             </section>
           )}
           <section className="bloco">

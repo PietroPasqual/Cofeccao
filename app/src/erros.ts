@@ -17,7 +17,7 @@ interface ErroApi {
 export const SEM_CONEXAO = "Sem conexão. Confira a internet e tente de novo.";
 
 function mensagem({ message, code }: ErroApi, status: number): string {
-  if (code === "P0001") return message;
+  if (code === "P0001") return message.replace("Estorne os retornos", "Desfaça os retornos");
   if (code === "23505") return "Já existe um cadastro igual a este.";
   if (code === "23514") return "Confira os campos: há um valor vazio ou fora do limite.";
   if (code === "42501") return message.startsWith("Só o dono") ? message : "Não deu para confirmar sua conta. Confira a internet e tente de novo.";

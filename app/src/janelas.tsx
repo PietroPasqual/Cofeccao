@@ -140,7 +140,7 @@ export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.
         <p className="suave achados" role="status">{sugerido && precoAtual === sugerido ? "Preço da última remessa deste modelo com esta facção. Confira." : ""}</p>
       </div>
       <div className="campo">
-        <Campo nome="prazo" rotulo="Data de entrega" type="date" />
+        <Campo nome="prazo" rotulo="Data de entrega" type="date" ajuda="Quando a facção devolve as peças prontas." />
         <div className="atalhos" role="group" aria-label="Entrega em">
           {PRAZOS.map((dias) => <button key={dias} type="button" onClick={(e) => preencher(e.currentTarget.form!, { prazo: somarDias(hoje(), dias) })}>{dias} dias</button>)}
         </div>
@@ -218,7 +218,7 @@ export function Encerrar({ fechar, r }: ComRemessa) {
       fim("Remessa encerrada");
     }}>
       <p>
-        {r.pendentes > 0 && <strong>{r.pendentes === 1 ? "1 peça ficará como faltante. " : `${pecas(r.pendentes)} ficarão como faltantes. `}</strong>}
+        {r.pendentes > 0 && <strong>{r.pendentes === 1 ? "1 peça não voltou e ficará como faltante. " : `${pecas(r.pendentes)} não voltaram e ficarão como faltantes. `}</strong>}
         O valor será {reais(r.valor_centavos)}. Depois de encerrar, não dá para mudar.
       </p>
     </Janela>
@@ -232,7 +232,7 @@ export function Cancelar({ fechar, r }: ComRemessa) {
       await api.banco.cancelarRemessa(r.id);
       fim("Remessa cancelada");
     }}>
-      <p>{r.quantidade === 1 ? "A peça volta" : `As ${pecas(r.quantidade)} voltam`} ao saldo do lote.</p>
+      <p>{r.quantidade === 1 ? "A peça volta" : `As ${pecas(r.quantidade)} voltam`} ao saldo do lote. Depois de cancelar, não dá para voltar atrás.</p>
     </Janela>
   );
 }
@@ -240,9 +240,9 @@ export function Cancelar({ fechar, r }: ComRemessa) {
 export function Estornar({ fechar, t }: Fechar & { t: api.Retorno }) {
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Estornar retorno" botao="Estornar" perigo fechar={fechar} enviar={async () => {
+    <Janela titulo="Desfazer retorno" botao="Desfazer retorno" perigo fechar={fechar} enviar={async () => {
       await api.banco.estornarRetorno(t.id);
-      fim("Retorno estornado");
+      fim("Retorno desfeito");
     }}>
       <p>{boas(t.boas)} e {numero(t.defeito)} com defeito {t.boas + t.defeito === 1 ? "volta a ficar pendente" : "voltam a ficar pendentes"}. O registro continua no histórico.</p>
     </Janela>
