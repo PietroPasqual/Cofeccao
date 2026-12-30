@@ -55,11 +55,11 @@ O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada
 | Parte | Onde fica |
 | --- | --- |
 | Site | Vercel, projeto `alinhavo-confeccao`. Cada envio para a `main` atualiza o site |
-| Login e dados | Supabase, projeto `Confeccao` |
+| Login e dados | Supabase, projeto `Confeccao-SP`, em São Paulo |
 
 O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
 
-Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao` antes de o site novo subir.
+Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
 
 ## Falta para ter clientes
 
