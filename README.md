@@ -50,6 +50,8 @@ npx playwright install chromium
 npm run testar
 ```
 
+O teste de aparência abre as telas em 360, 390, 900, 1024 e 1440 px e também impressas. Ele confere contraste, alvos de toque, texto cortado, foco do teclado, saltos ao carregar e erros de CSP, e guarda as imagens em `testes/capturas-visual`.
+
 O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada envio, na aba [Actions](https://github.com/PietroPasqual/Cofeccao/actions).
 
 ## No ar

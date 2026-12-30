@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { Component, createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import type { Membro, Remessa } from "./api";
 import { palavras } from "./busca";
@@ -97,6 +97,28 @@ export function Carregando({ erro, tentar }: { erro: string | undefined; tentar:
   ) : (
     <p className="carregando" role="status">Carregando…</p>
   );
+}
+
+export class Protecao extends Component<{ rota?: string; children: ReactNode }, { falhou: boolean }> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override componentDidUpdate(antes: { rota?: string }) {
+    if (this.state.falhou && antes.rota !== this.props.rota) this.setState({ falhou: false });
+  }
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    const Parte = this.props.rota === undefined ? "main" : "div";
+    return (
+      <Parte className="largura conteudo">
+        <div className="vazio falha" role="alert">
+          <p><Icone nome="alerta" />Algo deu errado nesta tela. Recarregue a página para continuar.</p>
+          <button type="button" className="principal" onClick={() => location.reload()}>Recarregar página</button>
+        </div>
+      </Parte>
+    );
+  }
 }
 
 const Erro = createContext<ErroCampo | null>(null);
@@ -410,7 +432,7 @@ export function ListaRemessas({ lista }: { lista: Remessa[] }) {
   );
 }
 
-const LARGA = matchMedia("(min-width: 900px)");
+const LARGA = matchMedia("print, (min-width: 1024px)");
 const useLarga = () => useSyncExternalStore((mudou) => {
   LARGA.addEventListener("change", mudou);
   return () => LARGA.removeEventListener("change", mudou);

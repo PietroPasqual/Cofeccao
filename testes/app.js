@@ -321,7 +321,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await ver("44 90000-0000");
     });
     await passo("previsão soma o que voltou e o que falta, e some ao cancelar", async () => {
-      const previsto = () => p.locator(".numeros li", { hasText: "previsto até" }).locator("strong").innerText().then((t) => t.replace(/\s/g, ""));
+      const previsto = () => p.locator(".numeros:not([aria-hidden]) li", { hasText: "previsto até" }).locator("strong").innerText().then((t) => t.replace(/\s/g, ""));
       await menu("Início");
       assert.equal(await previsto(), "R$0,00");
       await botao("Nova remessa").click();

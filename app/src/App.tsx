@@ -3,7 +3,7 @@ import * as api from "./api";
 import { SEM_CONEXAO } from "./erros";
 import { hoje } from "./formato";
 import { useAtalhos } from "./atalhos";
-import { Carregando, FRESCO, Icone, Marca, Sessao } from "./base";
+import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
 import type { Lembranca } from "./base";
 import { idDe, irParaParte, nivel, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
@@ -37,7 +37,7 @@ const VEIO_DE_LINK = /[?&#](error_code|code)=/.test(location.href);
 
 const PARAMETROS = new URLSearchParams(location.search);
 
-export const App = () => (PARAMETROS.has("exemplo") ? <Exemplo /> : <Real />);
+export const App = () => <Protecao>{PARAMETROS.has("exemplo") ? <Exemplo /> : <Real />}</Protecao>;
 
 function Exemplo() {
   const [pronto, setPronto] = useState(false);
@@ -186,7 +186,9 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
             <button type="button" onClick={sessao.recarregar}>Atualizar</button>
           </div>
         )}
-        {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+        <Protecao rota={rota}>
+          {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+        </Protecao>
       </main>
       <footer className="rodape largura">{exemplo ? <a href="/">Sair do teste</a> : <button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button>}
         <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" className="texto" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>

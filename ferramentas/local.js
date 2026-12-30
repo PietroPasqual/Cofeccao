@@ -53,6 +53,7 @@ async function testar(env) {
       rodar("Uso sem conta", ["testes/exemplo.js"], env),
       rodar("Uso do protótipo", ["testes/fluxo.js"], env),
     ]);
+    resultados.push(await rodar("Aparência", ["testes/visual.js"], env));
     return resultados.every(Boolean);
   } finally {
     servidor.kill();

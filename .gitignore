@@ -1,4 +1,5 @@
 node_modules/
 dist/
+testes/capturas-visual/
 .env*
 !.env.example
