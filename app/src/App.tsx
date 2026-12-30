@@ -69,6 +69,8 @@ function Conta({ usuario }: { usuario: string }) {
   return membro ? <Painel membro={membro} /> : <CriarEmpresa pronto={buscar} />;
 }
 
+const ESPERA_AVISO = 2500;
+
 function Painel({ membro }: { membro: api.Membro }) {
   const { rota, alturaDe } = useRota();
   const rotaAntes = useRef(rota);
@@ -80,20 +82,37 @@ function Painel({ membro }: { membro: api.Membro }) {
   const primeira = useRef(true);
   const sessao = useMemo(() => {
     const memoria = new Map<string, Lembranca>();
+    let buscas = 0;
+    let espera = "";
     const avisar = (texto: string) => {
+      espera = "";
       clearTimeout(relogio.current);
       setAviso(texto);
       relogio.current = window.setTimeout(() => setAviso(""), 5000);
     };
     return {
       avisar,
+      buscando: () => {
+        let aberta = true;
+        buscas++;
+        return (chegou: boolean) => {
+          if (!aberta) return;
+          aberta = false;
+          buscas--;
+          if (chegou && !buscas && espera) avisar(espera);
+        };
+      },
       marcar: (chave: string, velho: boolean) => setVelhos((v) => (v.includes(chave) === velho ? v : velho ? [...v, chave] : v.filter((c) => c !== chave))),
       memoria,
       recarregar: () => setVersao((n) => n + 1),
       mudou: (texto?: string) => {
         memoria.clear();
         setVersao((n) => n + 1);
-        if (texto) avisar(texto);
+        if (!texto) return;
+        espera = texto;
+        clearTimeout(relogio.current);
+        setAviso("");
+        relogio.current = window.setTimeout(() => avisar(texto), ESPERA_AVISO);
       },
     };
   }, []);

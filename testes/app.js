@@ -142,6 +142,36 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await p.getByRole("dialog").waitFor({ state: "detached" });
       await outra.close();
     });
+    await passo("o aviso aparece junto com os números novos, mesmo com internet lenta", async () => {
+      const lenta = async (rota) => {
+        if (rota.request().method() === "GET") await new Promise((r) => setTimeout(r, 900));
+        await rota.continue().catch(() => {});
+      };
+      const pendentesNoAviso = (texto) => p.waitForFunction((t) => document.querySelector(".aviso").textContent === t && document.querySelector(".contagem .pendentes dd").innerText, texto).then((v) => v.jsonValue());
+      await p.waitForFunction(() => document.querySelector(".aviso").textContent === "");
+      await p.route("**/rest/v1/**", lenta);
+      await botao("Registrar retorno").click();
+      await campo("Boas").fill("3");
+      await botao("Registrar").click();
+      assert.equal(await pendentesNoAviso("Retorno registrado"), "12");
+      await p.locator(".linha", { hasText: "3 boas, 0 com" }).getByRole("button", { name: "Estornar" }).click();
+      await p.waitForTimeout(PAUSA);
+      await p.locator("dialog").getByRole("button", { name: "Estornar" }).click();
+      assert.equal(await pendentesNoAviso("Retorno estornado"), "15");
+      await p.unroute("**/rest/v1/**", lenta);
+      const parada = (rota) => (rota.request().method() === "GET" ? new Promise((r) => setTimeout(r, 4000)).then(() => rota.continue()).catch(() => {}) : rota.continue());
+      await p.route("**/rest/v1/**", parada);
+      await botao("Corrigir quantidade enviada").click();
+      await campo("Quantas peças saíram de verdade").fill("201");
+      await botao("Salvar correção").click();
+      assert.equal(await pendentesNoAviso("Quantidade corrigida"), "15");
+      await p.waitForFunction(() => document.querySelector(".contagem .pendentes dd").innerText === "16");
+      await p.unroute("**/rest/v1/**", parada);
+      await botao("Corrigir quantidade enviada").click();
+      await campo("Quantas peças saíram de verdade").fill("200");
+      await botao("Salvar correção").click();
+      await p.waitForFunction(() => document.querySelector(".contagem .pendentes dd").innerText === "15");
+    });
     await passo("encerrar com faltantes", async () => {
       await botao("Encerrar remessa").click();
       await ver("15 peças ficarão como faltantes.");

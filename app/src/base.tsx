@@ -13,6 +13,7 @@ export interface Contexto {
   versao: number;
   mudou: (aviso?: string) => void;
   avisar: (texto: string) => void;
+  buscando: () => (chegou: boolean) => void;
   marcar: (chave: string, velho: boolean) => void;
   memoria: Map<string, Lembranca>;
   recarregar: () => void;
@@ -21,7 +22,7 @@ export const Sessao = createContext<Contexto | null>(null);
 export const useSessao = () => useContext(Sessao)!;
 
 export function useDados<T>(carregar: () => Promise<T>, chave: string) {
-  const { versao, recarregar, marcar, memoria } = useSessao();
+  const { versao, recarregar, marcar, memoria, buscando } = useSessao();
   type Estado = { chave: string; dados?: T; erro?: string };
   const lembrado = (): Estado => (memoria.has(chave) ? { chave, dados: memoria.get(chave)!.dados as T } : { chave });
   const [estado, setEstado] = useState<Estado>(lembrado);
@@ -34,6 +35,7 @@ export function useDados<T>(carregar: () => Promise<T>, chave: string) {
     setEstado((antes) => (antes.chave !== chave ? lembrado() : antes.erro && antes.dados === undefined ? { chave } : antes));
     const antes = memoria.get(chave);
     if (antes?.versao === versao && Date.now() - antes.em < FRESCO) return;
+    const terminar = buscando();
     funcao.current().then(
       (dados) => {
         if (!vale) return;
@@ -41,17 +43,20 @@ export function useDados<T>(carregar: () => Promise<T>, chave: string) {
         memoria.set(chave, { dados, versao, em: Date.now() });
         setEstado({ chave, dados });
         marcar(chave, false);
+        terminar(true);
       },
       (e: unknown) => {
         if (!vale) return;
         setEstado((antes) => ({ ...(antes.chave === chave ? antes : {}), chave, erro: e instanceof Error ? e.message : "Algo deu errado." }));
         if (carregada.current === chave) marcar(chave, true);
+        terminar(true);
       },
     );
     return () => {
       vale = false;
+      terminar(false);
     };
-  }, [chave, versao, marcar, memoria]);
+  }, [chave, versao, marcar, memoria, buscando]);
   useEffect(() => () => marcar(chave, false), [chave, marcar]);
   const atual = estado.chave === chave ? estado : lembrado();
   return { dados: atual.dados as T | undefined, erro: atual.erro, tentar: recarregar };
