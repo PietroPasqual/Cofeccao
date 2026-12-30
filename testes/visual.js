@@ -121,6 +121,7 @@ const medir = (celular) => {
       await c.getByRole("button", { name: "Nova remessa" }).click();
       await c.getByLabel("Peças", { exact: true }).focus();
       await c.setViewportSize({ width: 360, height: 380 });
+      await c.waitForFunction(() => document.querySelector("dialog").getAnimations().length === 0);
       const enviar = await c.getByRole("button", { name: "Criar remessa" }).boundingBox();
       if (enviar.y < 0 || enviar.y + enviar.height > 380) problemas.push("teclado aberto: cobre o botão de enviar");
       await c.screenshot({ path: `${CAPTURAS}/teclado-janela.png`, animations: "disabled" });
