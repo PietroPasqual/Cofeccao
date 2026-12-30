@@ -3,6 +3,7 @@ import * as api from "./api";
 import { SEM_CONEXAO } from "./erros";
 import { hoje } from "./formato";
 import { Carregando, Icone, Marca, Sessao } from "./base";
+import { idDe, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
 import { Detalhe } from "./telas/Detalhe";
@@ -13,12 +14,22 @@ const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acer
 
 function useRota() {
   const [rota, setRota] = useState(() => location.hash.slice(1));
+  const alturas = useRef(new Map<string, number>());
+  const atual = useRef(rota);
   useEffect(() => {
-    const mudar = () => setRota(location.hash.slice(1));
+    history.scrollRestoration = "manual";
+    const mudar = () => {
+      const de = atual.current;
+      const para = location.hash.slice(1);
+      alturas.current.set(de, scrollY);
+      atual.current = para;
+      trocarTela(de, para, () => setRota(para));
+    };
     addEventListener("hashchange", mudar);
     return () => removeEventListener("hashchange", mudar);
   }, []);
-  return rota;
+  const alturaDe = (r: string) => alturas.current.get(r) ?? 0;
+  return { rota, alturaDe };
 }
 
 const VEIO_DE_LINK = /[?&#](error_code|code)=/.test(location.href);
@@ -58,7 +69,8 @@ function Conta({ usuario }: { usuario: string }) {
 }
 
 function Painel({ membro }: { membro: api.Membro }) {
-  const rota = useRota();
+  const { rota, alturaDe } = useRota();
+  const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
   const [aviso, setAviso] = useState("");
   const [velhos, setVelhos] = useState<string[]>([]);
@@ -66,6 +78,7 @@ function Painel({ membro }: { membro: api.Membro }) {
   const principal = useRef<HTMLElement>(null);
   const primeira = useRef(true);
   const sessao = useMemo(() => {
+    const memoria = new Map<string, unknown>();
     const avisar = (texto: string) => {
       clearTimeout(relogio.current);
       setAviso(texto);
@@ -74,7 +87,10 @@ function Painel({ membro }: { membro: api.Membro }) {
     return {
       avisar,
       marcar: (chave: string, velho: boolean) => setVelhos((v) => (v.includes(chave) === velho ? v : velho ? [...v, chave] : v.filter((c) => c !== chave))),
+      memoria,
+      recarregar: () => setVersao((n) => n + 1),
       mudou: (texto?: string) => {
+        memoria.clear();
         setVersao((n) => n + 1);
         if (texto) avisar(texto);
       },
@@ -101,11 +117,14 @@ function Painel({ membro }: { membro: api.Membro }) {
       primeira.current = false;
       return;
     }
+    const vinda = idDe(rotaAntes.current);
+    rotaAntes.current = rota;
+    if (vinda && !idDe(rota)) return voltarAoPonto(alturaDe(rota), vinda, principal.current!);
     scrollTo(0, 0);
     principal.current?.focus({ preventScroll: true });
   }, [rota]);
 
-  const id = /^remessa\/([0-9a-f-]{36})$/.exec(rota)?.[1];
+  const id = idDe(rota);
   const atual = id ? "remessas" : (MENU.find(([r]) => r === rota.split("/")[0])?.[0] ?? "inicio");
   return (
     <Sessao value={{ membro, versao, ...sessao }}>
@@ -119,7 +138,7 @@ function Painel({ membro }: { membro: api.Membro }) {
         {velhos.length > 0 && (
           <div className="largura atraso" role="alert">
             <p><Icone nome="alerta" />Não deu para atualizar. Os números podem estar antigos.</p>
-            <button type="button" onClick={() => sessao.mudou()}>Atualizar</button>
+            <button type="button" onClick={sessao.recarregar}>Atualizar</button>
           </div>
         )}
         {id ? <Detalhe key={id} id={id} /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}

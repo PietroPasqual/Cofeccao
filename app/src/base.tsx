@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import type { Membro, Remessa } from "./api";
 import { ErroCampo, ErroServidor } from "./erros";
 import { boas, faltantes, numero, pecas, prazo } from "./formato";
+import { useMudanca, veioDeLista } from "./movimento";
 
 export interface Contexto {
   membro: Membro;
@@ -10,23 +11,29 @@ export interface Contexto {
   mudou: (aviso?: string) => void;
   avisar: (texto: string) => void;
   marcar: (chave: string, velho: boolean) => void;
+  memoria: Map<string, unknown>;
+  recarregar: () => void;
 }
 export const Sessao = createContext<Contexto | null>(null);
 export const useSessao = () => useContext(Sessao)!;
 
 export function useDados<T>(carregar: () => Promise<T>, chave: string) {
-  const { versao, mudou, marcar } = useSessao();
-  const [estado, setEstado] = useState<{ chave: string; dados?: T; erro?: string }>({ chave });
+  const { versao, recarregar, marcar, memoria } = useSessao();
+  type Estado = { chave: string; dados?: T; erro?: string };
+  const lembrado = (): Estado => (memoria.has(chave) ? { chave, dados: memoria.get(chave) as T } : { chave });
+  const [estado, setEstado] = useState<Estado>(lembrado);
   const funcao = useRef(carregar);
   funcao.current = carregar;
   const carregada = useRef("");
   useEffect(() => {
     let vale = true;
-    setEstado((antes) => (antes.chave === chave && antes.erro && antes.dados === undefined ? { chave } : antes));
+    if (memoria.has(chave)) carregada.current = chave;
+    setEstado((antes) => (antes.chave !== chave ? lembrado() : antes.erro && antes.dados === undefined ? { chave } : antes));
     funcao.current().then(
       (dados) => {
         if (!vale) return;
         carregada.current = chave;
+        memoria.set(chave, dados);
         setEstado({ chave, dados });
         marcar(chave, false);
       },
@@ -39,10 +46,10 @@ export function useDados<T>(carregar: () => Promise<T>, chave: string) {
     return () => {
       vale = false;
     };
-  }, [chave, versao, marcar]);
+  }, [chave, versao, marcar, memoria]);
   useEffect(() => () => marcar(chave, false), [chave, marcar]);
-  const atual = estado.chave === chave ? estado : { chave };
-  return { dados: atual.dados as T | undefined, erro: atual.erro, tentar: useCallback(() => mudou(), [mudou]) };
+  const atual = estado.chave === chave ? estado : lembrado();
+  return { dados: atual.dados as T | undefined, erro: atual.erro, tentar: recarregar };
 }
 
 const ICONES = {
@@ -51,11 +58,22 @@ const ICONES = {
   acertos: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   cadastros: "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
   mais: "M12 5v14M5 12h14",
+  seta: "M9 5l7 7-7 7",
+  volta: "M15 5l-7 7 7 7",
   alerta: "M12 4l9 16H3zM12 10v4M12 17h.01",
 };
 
 export const Icone = ({ nome }: { nome: keyof typeof ICONES }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[nome]} /></svg>;
 export const Marca = () => <svg viewBox="0 0 32 32" aria-hidden="true"><path className="tecido" d="M1 1L2.88 3L4.75 1L6.62 3L8.5 1L10.38 3L12.25 1L14.12 3L16 1L17.88 3L19.75 1L21.62 3L23.5 1L25.38 3L27.25 1L29.12 3L31 1L29 2.88L31 4.75L29 6.62L31 8.5L29 10.38L31 12.25L29 14.12L31 16L29 17.88L31 19.75L29 21.62L31 23.5L29 25.38L31 27.25L29 29.12L31 31L29.12 29L27.25 31L25.38 29L23.5 31L21.62 29L19.75 31L17.88 29L16 31L14.12 29L12.25 31L10.38 29L8.5 31L6.62 29L4.75 31L2.88 29L1 31L3 29.12L1 27.25L3 25.38L1 23.5L3 21.62L1 19.75L3 17.88L1 16L3 14.12L1 12.25L3 10.38L1 8.5L3 6.62L1 4.75L3 2.88z" /><path d="M7 12h18M7 20h4M14 20h4M21 20h4" /></svg>;
+
+export const Carretel = () => (
+  <svg className="carretel" viewBox="0 0 96 64" aria-hidden="true">
+    <path className="tecido" d="M14 16h28v32H14z" />
+    <path d="M14 24l28-5M14 32l28-5M14 40l28-5M14 47l28-5" />
+    <path className="base" d="M8 6h40v10H8zM8 48h40v10H8z" />
+    <path className="ponta" d="M42 40c14 0 10 13 22 13h28" />
+  </svg>
+);
 
 export function Carregando({ erro, tentar }: { erro: string | undefined; tentar: () => void }) {
   return erro ? (
@@ -241,13 +259,13 @@ export function BotaoAcao({ acao, className, children }: { acao: () => Promise<v
   );
 }
 
-export const Faixa = ({ titulo, children }: { titulo: string; children?: ReactNode }) => (
-  <div className="faixa"><div className="largura bloco"><h1>{titulo}</h1>{children}</div></div>
+export const Faixa = ({ titulo, antes, children }: { titulo: string; antes?: ReactNode; children?: ReactNode }) => (
+  <div className="faixa"><div className="largura bloco">{antes}<h1>{titulo}</h1>{children}</div></div>
 );
 
 export const Barra = ({ r }: { r: Pick<Remessa, "boas" | "defeito" | "pendentes" | "faltantes"> }) => (
   <span className="pecas" aria-hidden="true">
-    {(["boas", "defeito", "pendentes", "faltantes"] as const).filter((k) => r[k] > 0).map((k) => <span key={k} className={k} style={{ flexGrow: r[k] }} />)}
+    {(["boas", "defeito", "pendentes", "faltantes"] as const).map((k) => <span key={k} className={`${k} ${r[k] > 0 ? "" : "zero"}`} style={{ flexGrow: r[k] }} />)}
   </span>
 );
 
@@ -259,16 +277,31 @@ function situacao(r: Remessa) {
   return `${r.pendentes === 1 ? "Falta" : "Faltam"} ${numero(r.pendentes)} de ${pecas(r.quantidade)}`;
 }
 
-export const ListaRemessas = ({ lista }: { lista: Remessa[] }) => (
-  <ul className="lista fichas">
-    {lista.map((r) => (
-      <li key={r.id} className={`${r.status === "aberta" ? "remetida" : r.status} ${r.atrasada ? "atrasada" : ""}`}>
-        <a className="remessa" href={`#remessa/${r.id}`}>
-          <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
-          <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
-          <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}<span>{situacao(r)}</span></span>
-        </a>
-      </li>
-    ))}
-  </ul>
+export function Vivo({ children }: { children: string }) {
+  return <span ref={useMudanca<HTMLSpanElement>(children, "numero")} className="vivo">{children}</span>;
+}
+
+export const Voltar = () => (
+  <a className="volta" href="#remessas" onClick={(e) => {
+    if (!veioDeLista()) return;
+    e.preventDefault();
+    history.back();
+  }}><Icone nome="volta" />Voltar</a>
 );
+
+export function ListaRemessas({ lista }: { lista: Remessa[] }) {
+  const { memoria } = useSessao();
+  return (
+    <ul className="lista fichas">
+      {lista.map((r) => (
+        <li key={r.id} className={`${r.status === "aberta" ? "remetida" : r.status} ${r.atrasada ? "atrasada" : ""}`}>
+          <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, r)}>
+            <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
+            <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
+            <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}<span>{situacao(r)}</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}

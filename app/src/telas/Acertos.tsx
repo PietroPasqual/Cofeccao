@@ -1,6 +1,7 @@
 import * as api from "../api";
-import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
+import { BotaoAcao, Carregando, Carretel, Faixa, useDados, useSessao } from "../base";
 import { boas, dataCurta, numero, reais } from "../formato";
+import { useMudanca } from "../movimento";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
   <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}</a><span>{boas(r.boas)} a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
@@ -11,6 +12,10 @@ function porFaccao(lista: api.Remessa[]) {
   for (const r of lista) grupos.set(r.faccao_id, [...(grupos.get(r.faccao_id) ?? []), r]);
   return [...grupos];
 }
+
+const Selo = ({ pago }: { pago: string | null }) => (
+  <p ref={useMudanca<HTMLParagraphElement>(!!pago, "carimbo")} className={`selo ${pago ? "pago" : ""}`}>{pago ? `Pago em ${dataCurta(pago)}` : "Falta pagar"}</p>
+);
 
 const resumo = (nome: string, total: number, itens: api.Remessa[]) =>
   [
@@ -54,7 +59,7 @@ export function Acertos() {
                     </li>
                   ))}
                 </ul>
-              ) : <div className="vazio"><p>Nada a acertar. Encerre uma remessa para ela aparecer aqui.</p></div>}
+              ) : <div className="vazio"><Carretel /><p>Nada a acertar. Encerre uma remessa para ela aparecer aqui.</p></div>}
             </section>
             <section className="bloco">
               <h2>Acertos gerados</h2>
@@ -63,7 +68,7 @@ export function Acertos() {
                   {dados.feitos.map((a) => (
                     <li key={a.id} className={`bloco ${a.pago_em ? "" : "aberto"}`}>
                       <div className="linha"><h3>{a.faccao.nome}</h3><span className="valor total">{reais(a.total_centavos)}</span></div>
-                      <p className={`selo ${a.pago_em ? "pago" : ""}`}>{a.pago_em ? `Pago em ${dataCurta(a.pago_em)}` : "Falta pagar"}</p>
+                      <Selo pago={a.pago_em} />
                       <Itens lista={a.itens} />
                       <div className="acoes">
                         {dono && (a.pago_em

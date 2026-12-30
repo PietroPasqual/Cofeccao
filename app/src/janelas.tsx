@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as api from "./api";
-import { Campo, Escolha, Janela, useSessao } from "./base";
+import { Barra, Campo, Escolha, Janela, useSessao } from "./base";
 import { ErroCampo } from "./erros";
 import { boas, conferirPrazo, diasAte, lerInteiro, lerPreco, numero, pecas, reais } from "./formato";
 
@@ -94,16 +94,41 @@ type ComRemessa = Fechar & { r: api.Remessa };
 
 export function RegistrarRetorno({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
+  const [vai, setVai] = useState({ boas: 0, defeito: 0 });
+  const resta = r.pendentes - vai.boas - vai.defeito;
+  const falta = resta === 1 ? "Falta 1 peça" : `Faltam ${pecas(resta)}`;
   return (
-    <Janela titulo="Registrar retorno" botao="Registrar" fechar={fechar} enviar={async (d, chave) => {
+    <Janela titulo="Registrar retorno" botao="Registrar" fechar={fechar}
+      aoDigitar={(d) => {
+        const novo = { boas: 0, defeito: 0 };
+        try {
+          novo.boas = lerInteiro(d("boas") || "0", "");
+          novo.defeito = lerInteiro(d("defeito") || "0", "");
+        } catch {
+          return;
+        }
+        if (novo.boas + novo.defeito <= r.pendentes) setVai(novo);
+      }}
+      enviar={async (d, chave) => {
       await api.registrarRetorno(r.id, lerInteiro(d("boas"), "boas"), lerInteiro(d("defeito"), "defeito"), chave);
       fim("Retorno registrado");
     }}>
-      <p>{r.pendentes === 1 ? "Falta 1 peça" : `Faltam ${pecas(r.pendentes)}`} nesta remessa.</p>
+      <div className="ensaio">
+        <Barra r={{ boas: r.boas + vai.boas, defeito: r.defeito + vai.defeito, pendentes: resta, faltantes: 0 }} />
+        <p aria-live="polite">{resta === 0 ? "Com este retorno, tudo voltou." : resta === r.pendentes ? `${falta} nesta remessa.` : `${falta} depois deste retorno.`}</p>
+      </div>
       <div className="par">
         <Campo nome="boas" rotulo="Boas" {...contar} />
         <Campo nome="defeito" rotulo="Com defeito" placeholder="0" {...contar} />
       </div>
+      {r.pendentes > 1 && (
+        <button type="button" onClick={(e) => {
+          const f = e.currentTarget.form!;
+          (f.elements.namedItem("boas") as HTMLInputElement).value = String(r.pendentes);
+          (f.elements.namedItem("defeito") as HTMLInputElement).value = "";
+          f.dispatchEvent(new Event("input", { bubbles: true }));
+        }}>Todas voltaram boas</button>
+      )}
       <p className="suave">Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente.</p>
     </Janela>
   );

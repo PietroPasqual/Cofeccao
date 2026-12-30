@@ -48,8 +48,7 @@
 
   const barra = (s) =>
     `<span class="pecas" aria-hidden="true">${["boas", "defeito", "pendentes", "faltantes"]
-      .filter((k) => s[k])
-      .map((k) => `<span class="${k}" style="flex-grow:${s[k]}"></span>`)
+      .map((k) => `<span class="${k} ${s[k] ? "" : "zero"}" style="flex-grow:${s[k] ?? 0}"></span>`)
       .join("")}</span>`;
 
   function situacao(r, s) {
@@ -72,8 +71,13 @@
   const ordenar = (lista) => [...lista].sort((a, b) => (a.status === "aberta" ? 0 : 1) - (b.status === "aberta" ? 0 : 1) || a.prazo.localeCompare(b.prazo) || a.id - b.id);
   const abertas = () => ordenar(estado.remessas.filter((r) => r.status === "aberta"));
 
+  const carretel = `<svg class="carretel" viewBox="0 0 96 64" aria-hidden="true"><path class="tecido" d="M14 16h28v32H14z"/><path d="M14 24l28-5M14 32l28-5M14 40l28-5M14 47l28-5"/><path class="base" d="M8 6h40v10H8zM8 48h40v10H8z"/><path class="ponta" d="M42 40c14 0 10 13 22 13h28"/></svg>`;
+  const seta = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+  const voltar = `<a class="volta" href="#remessas" data-acao="voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Voltar</a>`;
+  const vivo = (texto) => `<span class="vivo">${texto}</span>`;
+
   const vazio = (texto, acao, rotulo) =>
-    `<div class="vazio"><p>${texto}</p>${acao ? `<button type="button" class="principal" data-acao="${acao}">${rotulo}</button>` : ""}</div>`;
+    `<div class="vazio">${acao ? "" : carretel}<p>${texto}</p>${acao ? `<button type="button" class="principal" data-acao="${acao}">${rotulo}</button>` : ""}</div>`;
 
   function proximoPasso() {
     if (!estado.faccoes.some((f) => f.ativa)) return vazio("Cadastre a facção que vai receber as peças.", "nova-faccao", "Cadastrar primeira facção");
@@ -90,22 +94,22 @@
       const x = R.resumo(estado, r.id);
       for (const k of Object.keys(s)) s[k] += x[k];
     }
-    return `<div class="geral">${barra(s)}<p class="legenda"><span class="boas">${n(s.boas)} ${s.boas === 1 ? "já voltou boa" : "já voltaram boas"}</span>
+    return `<div class="geral ${estreou ? "" : "estreia"}">${barra(s)}<p class="legenda"><span class="boas">${n(s.boas)} ${s.boas === 1 ? "já voltou boa" : "já voltaram boas"}</span>
       <span class="defeito">${n(s.defeito)} com defeito</span><span class="pendentes">${n(s.pendentes)} com as facções</span></p></div>`;
   }
 
-  const cabeca = (titulo, extra = "") => `<div class="faixa"><div class="largura bloco"><h1>${titulo}</h1>${extra}</div></div>`;
+  const cabeca = (titulo, extra = "", antes = "") => `<div class="faixa"><div class="largura bloco">${antes}<h1>${titulo}</h1>${extra}</div></div>`;
 
   function telaInicio() {
     const p = R.painel(estado, R.hoje());
     const passo = proximoPasso();
     const lista = abertas();
     return `<div class="faixa"><div class="largura"><div class="retalho">
-      <h1 class="manchete"><span>${p.pecasNaRua ? R.pecas(p.pecasNaRua) : "Nenhuma peça"}</span> ${p.pecasNaRua > 1 ? "estão" : "está"} com as facções</h1>
-      <dl class="numeros">
-        <div class="${p.atrasadas ? "alerta" : ""}"><dt>${p.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>${p.atrasadas}</dd></div>
-        <div><dt>a pagar</dt><dd>${R.reais(p.aPagarCentavos)}</dd></div>
-      </dl>${geral(lista)}</div></div></div>
+      <h1 class="manchete"><span>${vivo(p.pecasNaRua ? R.pecas(p.pecasNaRua) : "Nenhuma peça")}</span> ${p.pecasNaRua > 1 ? "estão" : "está"} com as facções</h1>
+      <ul class="numeros">
+        <li><a class="${p.atrasadas ? "alerta" : ""}" href="#remessas" data-acao="listar" data-id="${p.atrasadas ? "atrasadas" : "abertas"}"><strong>${vivo(p.atrasadas)}</strong><span>${p.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</span>${seta}</a></li>
+        <li><a href="#acertos"><strong>${vivo(R.reais(p.aPagarCentavos))}</strong><span>a pagar</span>${seta}</a></li>
+      </ul>${geral(lista)}</div></div></div>
       <div class="largura conteudo">
         ${passo || botaoNova}
         ${passo && !lista.length ? "" : `<section class="bloco"><h2>Remessas abertas</h2>
@@ -141,12 +145,12 @@
     const eventos = estado.eventos.filter((x) => x.remessaId === id).reverse();
     const contagem = ["boas", "defeito", ab ? "pendentes" : "faltantes"];
     const nomes = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
-    return `${cabeca(esc(faccao(r.faccaoId).nome), `<p>${esc(lote(r.loteId).modelo)}. ${R.pecas(r.quantidade)} a ${R.reais(r.precoCentavos)}</p><p>${seloPrazo(r)}${ab ? `<span class="suave">${dataCurta(r.prazo)}</span>` : ""}</p>`)}
+    return `${cabeca(esc(faccao(r.faccaoId).nome), `<p>${esc(lote(r.loteId).modelo)}. ${R.pecas(r.quantidade)} a ${R.reais(r.precoCentavos)}</p><p>${seloPrazo(r)}${ab ? `<span class="suave">${dataCurta(r.prazo)}</span>` : ""}</p>`, voltar)}
       <div class="largura conteudo colunas larga"><div class="pilha">
       ${r.status === "cancelada" ? `<p>${situacao(r, s)}.</p>` : `<section class="bloco painel grande ${r.status} ${R.atrasada(r, R.hoje()) ? "atrasada" : ""}" aria-label="Contagem de peças">
         ${barra(s)}
-        <dl class="contagem">${contagem.map((k) => `<div class="${k}"><dt>${nomes[k]}</dt><dd>${s[k].toLocaleString("pt-BR")}</dd></div>`).join("")}</dl>
-        <p class="soma">${ab ? "Valor das boas até agora" : "Valor desta remessa"}: <span class="valor">${R.reais(s.valorCentavos)}</span></p>
+        <dl class="contagem">${contagem.map((k) => `<div class="${k}"><dt>${nomes[k]}</dt><dd>${vivo(n(s[k]))}</dd></div>`).join("")}</dl>
+        <p class="soma">${ab ? "Valor das boas até agora" : "Valor desta remessa"}: <span class="valor">${vivo(R.reais(s.valorCentavos))}</span></p>
       </section>`}
       ${ab ? `<div class="acoes decisao">
         ${s.pendentes ? `<button type="button" class="principal" data-acao="retorno" data-id="${id}">Registrar retorno</button>` : ""}
@@ -162,7 +166,7 @@
       ${ab ? `<section class="bloco"><h2>Algo está errado?</h2><div class="acoes">
         <button type="button" data-acao="corrigir" data-id="${id}">Corrigir quantidade enviada</button>
         <button type="button" class="perigo" data-acao="cancelar" data-id="${id}">Cancelar remessa</button></div></section>` : ""}
-      <section class="bloco"><h2>Histórico</h2><ul class="lista">${eventos
+      <section class="bloco"><h2>Histórico</h2><ul class="fio">${eventos
         .map((x) => `<li>${esc(x.texto)}<br><span class="suave">${quando(x.em)}</span></li>`)
         .join("")}</ul></section></div></div>`;
   }
@@ -182,7 +186,7 @@
       <section class="bloco"><h2>Acertos gerados</h2>
       ${feitos.length ? `<ul class="lista fichas">${feitos
         .map((a) => `<li class="bloco ${a.pagoEm ? "" : "aberto"}"><div class="linha"><h3>${esc(faccao(a.faccaoId).nome)}</h3><span class="valor total">${R.reais(a.totalCentavos)}</span></div>
-          <p class="selo ${a.pagoEm ? "pago" : ""}">${a.pagoEm ? `Pago em ${dataCurta(a.pagoEm)}` : "Falta pagar"}</p>${itens(estado.remessas.filter((r) => r.acertoId === a.id))}
+          <p class="selo ${a.pagoEm ? "pago" : ""}" data-selo="${a.id}">${a.pagoEm ? `Pago em ${dataCurta(a.pagoEm)}` : "Falta pagar"}</p>${itens(estado.remessas.filter((r) => r.acertoId === a.id))}
           <div class="acoes">${a.pagoEm ? `<button type="button" data-acao="desfazer" data-id="${a.id}">Desfazer pagamento</button>` : `<button type="button" class="principal" data-acao="pagar" data-id="${a.id}">Marcar como pago</button>`}
           <button type="button" data-acao="copiar" data-id="${a.id}">Copiar resumo</button></div></li>`)
         .join("")}</ul>` : `<p class="suave">Nenhum acerto gerado ainda.</p>`}</section></div>`;
@@ -209,7 +213,79 @@
   }
 
   const TELAS = { inicio: telaInicio, remessas: telaRemessas, acertos: telaAcertos, cadastros: telaCadastros };
-  function mostrar(focar) {
+  const parado = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CURVA = "cubic-bezier(0.16, 1, 0.3, 1)";
+
+  function animarMudanca(trocar) {
+    const costuras = () => [...document.querySelectorAll("#tela .geral .pecas > span, #tela .grande .pecas > span")];
+    const vivos = () => [...document.querySelectorAll("#tela .vivo")];
+    const antes = { costuras: costuras().map((e) => [e.style.flexGrow, e.className]), vivos: vivos().map((e) => e.textContent), selos: new Map([...document.querySelectorAll("[data-selo]")].map((e) => [e.dataset.selo, e.className])) };
+    trocar();
+    if (parado()) return;
+    const novas = costuras();
+    if (novas.length === antes.costuras.length) {
+      const depois = novas.map((e) => [e.style.flexGrow, e.className]);
+      const vestir = (valores) => novas.forEach((e, i) => ([e.style.flexGrow, e.className] = valores[i]));
+      vestir(antes.costuras);
+      novas[0]?.getBoundingClientRect();
+      for (const e of novas) getComputedStyle(e).flexGrow;
+      vestir(depois);
+    }
+    if (vivos().length === antes.vivos.length)
+      vivos().forEach((e, i) => e.textContent !== antes.vivos[i] && e.animate([{ translate: "0 0.4em", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 360, easing: CURVA }));
+    for (const e of document.querySelectorAll("[data-selo]"))
+      if ((antes.selos.get(e.dataset.selo) ?? e.className) !== e.className)
+        e.animate([{ scale: 1.6, rotate: "-6deg", opacity: 0 }, { scale: 0.96, rotate: "-6deg", opacity: 1, offset: 0.6 }, { scale: 1, rotate: "0deg", opacity: 1 }], { duration: 360, easing: CURVA });
+  }
+
+  const idDe = (rota) => /^remessa-(\d+)$/.exec(rota)?.[1];
+  const linkDe = (id) => (id ? document.querySelector(`a.remessa[href="#remessa-${id}"]`) : null);
+  const alturas = new Map();
+  let rotaAtual = "";
+  let anterior = "";
+  let estreou = false;
+
+  const aproveitarToque = (ev) => {
+    if (ev.target.closest?.("a, button")) return;
+    for (const a of document.querySelectorAll("nav a")) {
+      const { left, right, top, bottom } = a.getBoundingClientRect();
+      if (ev.clientX >= left && ev.clientX < right && ev.clientY >= top && ev.clientY < bottom) return a.click();
+    }
+  };
+
+  function trocarTela() {
+    const de = rotaAtual;
+    const para = location.hash.slice(1) || "inicio";
+    alturas.set(de, scrollY);
+    anterior = de;
+    rotaAtual = para;
+    const trocar = () => {
+      mostrar();
+      const volta = idDe(de) && !idDe(para);
+      scrollTo(0, volta ? (alturas.get(para) ?? 0) : 0);
+      ((volta && linkDe(idDe(de))) || $("tela")).focus({ preventScroll: true });
+    };
+    if (!document.startViewTransition || parado() || document.visibilityState !== "visible") return trocar();
+    let ficha;
+    const marcar = (id) => {
+      ficha?.style.removeProperty("view-transition-name");
+      ficha = linkDe(id)?.closest("li");
+      ficha?.style.setProperty("view-transition-name", "ficha");
+    };
+    marcar(idDe(para));
+    const troca = document.startViewTransition(() => {
+      trocar();
+      marcar(idDe(de));
+    });
+    document.addEventListener("click", aproveitarToque);
+    troca.ready.catch(() => undefined);
+    troca.finished.catch(() => undefined).finally(() => {
+      document.removeEventListener("click", aproveitarToque);
+      marcar();
+    });
+  }
+
+  function mostrar() {
     const rota = location.hash.slice(1) || "inicio";
     const detalhe = /^remessa-(\d+)$/.exec(rota);
     const atual = detalhe ? "remessas" : Object.hasOwn(TELAS, rota) ? rota : "inicio";
@@ -218,10 +294,7 @@
       if (a.hash === `#${atual}`) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    if (focar) {
-      scrollTo(0, 0);
-      $("tela").focus({ preventScroll: true });
-    }
+    if (atual === "inicio") estreou = true;
   }
 
   function avisar(texto) {
@@ -233,7 +306,7 @@
   function aplicar(novo, texto) {
     estado = novo;
     const guardou = guardar();
-    mostrar();
+    animarMudanca(mostrar);
     avisar(guardou ? texto : `${texto}. Este navegador não guarda os dados: ao fechar a página, eles se perdem.`);
   }
 
@@ -282,7 +355,7 @@
       const { pendentes } = R.resumo(estado, id);
       return {
         titulo: "Registrar retorno",
-        corpo: `<p>${pendentes === 1 ? "Falta 1 peça" : `Faltam ${R.pecas(pendentes)}`} nesta remessa.</p><div class="par">${campo("boas", "Boas", inteiro)}${campo("defeito", "Com defeito", `${inteiro} placeholder="0"`)}</div>
+        corpo: `<div class="ensaio" id="ensaio">${barra(R.resumo(estado, id))}<p aria-live="polite">${pendentes === 1 ? "Falta 1 peça" : `Faltam ${R.pecas(pendentes)}`} nesta remessa.</p></div><div class="par">${campo("boas", "Boas", inteiro)}${campo("defeito", "Com defeito", `${inteiro} placeholder="0"`)}</div>${pendentes > 1 ? `<button type="button" data-acao="todas">Todas voltaram boas</button>` : ""}
           <p class="suave">Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente.</p>`,
         botao: "Registrar",
         enviar: (d, chave) => aplicar(R.registrarRetorno(estado, id, { ...d, chave }), "Retorno registrado"),
@@ -354,7 +427,31 @@
 
   const valoresDoFormulario = () => Object.fromEntries(new FormData($("formulario")));
 
+  function ensaiar() {
+    if (!$("ensaio")) return;
+    const s = R.resumo(estado, aberto.id);
+    let boas, defeito;
+    try {
+      boas = R.lerInteiro($("boas").value || "0", "");
+      defeito = R.lerInteiro($("defeito").value || "0", "");
+    } catch (erro) {
+      if (!(erro instanceof R.ErroRegra)) throw erro;
+      return;
+    }
+    const resta = s.pendentes - boas - defeito;
+    if (resta < 0) return;
+    const valores = { boas: s.boas + boas, defeito: s.defeito + defeito, pendentes: resta, faltantes: 0 };
+    [...$("ensaio").querySelectorAll(".pecas > span")].forEach((e, i) => {
+      const v = Object.values(valores)[i];
+      e.style.flexGrow = v;
+      e.classList.toggle("zero", !v);
+    });
+    const falta = resta === 1 ? "Falta 1 peça" : `Faltam ${R.pecas(resta)}`;
+    $("ensaio").querySelector("p").textContent = resta === 0 ? "Com este retorno, tudo voltou." : resta === s.pendentes ? `${falta} nesta remessa.` : `${falta} depois deste retorno.`;
+  }
+
   function previa() {
+    ensaiar();
     if (!$("previa")) return;
     let texto = $("prazo").value && R.diasAte($("prazo").value, R.hoje()) < 0 ? "Esta data já passou: a remessa vai aparecer como atrasada. " : "";
     try {
@@ -417,6 +514,20 @@
   }
 
   const DIRETAS = {
+    listar: (id) => {
+      filtro = id;
+    },
+    voltar: (_, ev) => {
+      if (!anterior || idDe(anterior)) return;
+      ev.preventDefault();
+      history.back();
+    },
+    todas: () => {
+      $("boas").value = R.resumo(estado, aberto.id).pendentes;
+      $("defeito").value = "";
+      limparErros();
+      previa();
+    },
     fechar: () => $("dialogo").close(),
     filtro: (id) => {
       filtro = id;
@@ -452,13 +563,13 @@
     if (!b) return;
     const { acao, id } = b.dataset;
     if (Object.hasOwn(DIRETAS, acao)) {
-      DIRETAS[acao](id);
+      DIRETAS[acao](id, ev);
       if (document.activeElement === document.body) (document.querySelector(`[data-acao="${OPOSTAS[acao]}"][data-id="${id}"]`) ?? $("tela")).focus({ preventScroll: true });
     } else abrir(acao, id && Number(id));
   });
   document.addEventListener("input", (ev) => {
     if (ev.target.hasAttribute("aria-invalid")) limparErros();
-    if (["quantidade", "preco", "prazo"].includes(ev.target.id)) previa();
+    if (["quantidade", "preco", "prazo", "boas", "defeito"].includes(ev.target.id)) previa();
   });
   $("dialogo").addEventListener("close", () => {
     aberto = null;
@@ -466,7 +577,7 @@
   });
   addEventListener("hashchange", () => {
     if ($("dialogo").open) $("dialogo").close();
-    mostrar(true);
+    trocarTela();
   });
 
   addEventListener("storage", (ev) => {
@@ -481,6 +592,8 @@
   const iniciar = (d) => {
     estado = (R.confere(d?.estado) ? d.estado : null) ?? ler() ?? R.exemplo();
     filtro = d?.filtro ?? filtro;
+    rotaAtual = location.hash.slice(1) || "inicio";
+    history.scrollRestoration = "manual";
     mostrar();
     if (d?.aberto) abrir(d.aberto.tipo, d.aberto.id, d.valores, d.aberto.chave);
   };

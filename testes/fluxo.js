@@ -70,6 +70,25 @@ const servidor = http.createServer((req, res) => {
     }
   });
 
+  await passo("os números do Início levam à lista certa e Voltar retorna ao mesmo lugar", async () => {
+    await p.goto(`${url}#inicio`);
+    await p.getByRole("link", { name: /remessa atrasada/ }).click();
+    await p.locator('[data-id="atrasadas"][aria-pressed="true"]').waitFor();
+    assert.equal(await p.locator("a.remessa").count(), 1);
+    await botao("Todas").click();
+    const ultima = p.locator("a.remessa").last();
+    await ultima.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(PAUSA);
+    const altura = await p.evaluate(() => scrollY);
+    assert.ok(altura > 0);
+    await ultima.click();
+    await p.waitForTimeout(PAUSA);
+    await p.getByRole("link", { name: "Voltar" }).click();
+    await p.waitForTimeout(PAUSA);
+    assert.ok(Math.abs((await p.evaluate(() => scrollY)) - altura) < 80);
+    assert.ok(await p.evaluate(() => document.activeElement.matches("a.remessa")));
+  });
+
   await passo("do zero, cada tela leva ao próximo passo", async () => {
     await p.goto(`${url}#inicio`);
     await botao("Começar do zero").click();
@@ -119,6 +138,9 @@ const servidor = http.createServer((req, res) => {
     await p.locator("dialog").getByRole("button", { name: "Estornar" }).click();
     await p.getByText("Estornado", { exact: true }).waitFor();
     await botao("Registrar retorno").click();
+    await botao("Todas voltaram boas").click();
+    assert.equal(await p.getByLabel("Boas").inputValue(), "200");
+    await p.getByText("Com este retorno, tudo voltou.").waitFor();
     await p.getByLabel("Boas").fill("180");
     await p.getByLabel("Com defeito").fill("5");
     await p.keyboard.press("Enter");

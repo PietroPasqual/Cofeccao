@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as api from "../api";
-import { Barra, Carregando, Faixa, useDados } from "../base";
+import { Barra, Carregando, Faixa, Vivo, Voltar, useDados, useSessao } from "../base";
 import { boas, dataCurta, numero, pecas, prazo, quando, reais } from "../formato";
 import { Cancelar, CorrigirQuantidade, Encerrar, Estornar, RegistrarRetorno } from "../janelas";
 
@@ -28,13 +28,15 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  if (dados === undefined) return <><Faixa titulo="Remessa"><p>&nbsp;</p><p style={{ visibility: "hidden" }}><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
-  if (!dados) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
-  const { retornos, eventos, ...r } = dados;
+  const [previa] = useState(useSessao().memoria.get(`previa-${id}`) as api.Remessa | undefined);
+  const r = dados === undefined ? previa : dados;
+  if (r === undefined) return <><Faixa titulo="Remessa" antes={<Voltar />}><p>&nbsp;</p><p style={{ visibility: "hidden" }}><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
+  if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
+  const esperando = <Carregando erro={erro} tentar={tentar} />;
   const aberta = r.status === "aberta";
   return (
     <>
-      <Faixa titulo={r.faccao}>
+      <Faixa titulo={r.faccao} antes={<Voltar />}>
         <p>{r.modelo}. {pecas(r.quantidade)} a {reais(r.preco_centavos)}</p>
         <p><strong className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</strong>{aberta && <span className="suave">{dataCurta(r.prazo)}</span>}</p>
       </Faixa>
@@ -44,9 +46,9 @@ export function Detalhe({ id }: { id: string }) {
             <section className={`bloco painel grande ${r.status} ${r.atrasada ? "atrasada" : ""}`} aria-label="Contagem de peças">
               <Barra r={r} />
               <dl className="contagem">
-                {(["boas", "defeito", aberta ? "pendentes" : "faltantes"] as const).map((k) => <div key={k} className={k}><dt>{NOMES[k]}</dt><dd>{numero(r[k])}</dd></div>)}
+                {(["boas", "defeito", aberta ? "pendentes" : "faltantes"] as const).map((k) => <div key={k} className={k}><dt>{NOMES[k]}</dt><dd><Vivo>{numero(r[k])}</Vivo></dd></div>)}
               </dl>
-              <p className="soma">{aberta ? "Valor das boas até agora" : "Valor desta remessa"}: <span className="valor">{reais(r.valor_centavos)}</span></p>
+              <p className="soma">{aberta ? "Valor das boas até agora" : "Valor desta remessa"}: <span className="valor"><Vivo>{reais(r.valor_centavos)}</Vivo></span></p>
             </section>
           )}
           {aberta && (
@@ -57,9 +59,9 @@ export function Detalhe({ id }: { id: string }) {
           )}
           <section className="bloco">
             <h2>O que voltou</h2>
-            {retornos.length ? (
+            {!dados ? esperando : dados.retornos.length ? (
               <ul className="lista">
-                {retornos.map((t) => (
+                {dados.retornos.map((t) => (
                   <li key={t.id} className="linha">
                     <span className={t.estornado_em ? "riscado suave" : ""}>{boas(t.boas)}, {numero(t.defeito)} com defeito<br /><span className="suave">{quando(t.criado_em)}</span></span>
                     {t.estornado_em ? <span className="suave">Estornado</span> : aberta ? <button type="button" onClick={() => setJanela(t)}>Estornar</button> : <span />}
@@ -81,7 +83,7 @@ export function Detalhe({ id }: { id: string }) {
           )}
           <section className="bloco">
             <h2>Histórico</h2>
-            <ul className="lista">{eventos.map((e) => <li key={e.id}>{textoEvento(e)}<br /><span className="suave">{quando(e.criado_em)}</span></li>)}</ul>
+            {dados && <ul className="fio">{dados.eventos.map((e) => <li key={e.id}>{textoEvento(e)}<br /><span className="suave">{quando(e.criado_em)}</span></li>)}</ul>}
           </section>
         </div>
       </div>

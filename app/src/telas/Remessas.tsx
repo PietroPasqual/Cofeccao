@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
-import { Barra, BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, useDados, useSessao } from "../base";
+import { Barra, BotaoAcao, Carregando, Carretel, Faixa, Icone, ListaRemessas, Vivo, useDados, useSessao } from "../base";
 import { baixarCsv } from "../csv";
 import { numero, pecas, reais } from "../formato";
 import { NovaFaccao, NovaRemessa, NovoLote } from "../janelas";
@@ -31,13 +31,19 @@ function Proximo({ children }: { children?: ReactNode }) {
   );
 }
 
-const Vazio = ({ children }: { children: ReactNode }) => <div className="vazio"><p>{children}</p></div>;
+const Vazio = ({ children }: { children: ReactNode }) => <div className="vazio"><Carretel /><p>{children}</p></div>;
+
+let estreou = false;
 
 function Geral({ lista }: { lista: api.Remessa[] }) {
+  const [estreia] = useState(!estreou);
+  useEffect(() => {
+    estreou = true;
+  }, []);
   const soma = (k: "boas" | "defeito" | "pendentes") => lista.reduce((t, r) => t + r[k], 0);
   const r = { boas: soma("boas"), defeito: soma("defeito"), pendentes: soma("pendentes"), faltantes: 0 };
   return (
-    <div className="geral">
+    <div className={`geral ${estreia ? "estreia" : ""}`}>
       <Barra r={r} />
       <p className="legenda">
         <span className="boas">{numero(r.boas)} {r.boas === 1 ? "já voltou boa" : "já voltaram boas"}</span>
@@ -49,7 +55,7 @@ function Geral({ lista }: { lista: api.Remessa[] }) {
 }
 
 const Manchete = ({ n }: { n: number }) => (
-  <h1 className="manchete"><span>{n ? pecas(n) : "Nenhuma peça"}</span> {n > 1 ? "estão" : "está"} com as facções</h1>
+  <h1 className="manchete"><span><Vivo>{n ? pecas(n) : "Nenhuma peça"}</Vivo></span> {n > 1 ? "estão" : "está"} com as facções</h1>
 );
 
 export function Inicio() {
@@ -61,16 +67,16 @@ export function Inicio() {
       <div className="faixa"><div className="largura"><div className="retalho">
         {p.erro && !p.dados ? <h1>Início</h1> : p.dados ? <Manchete n={p.dados.pecas_na_rua} /> : <h1 className="manchete"><span>Carregando</span> as peças…</h1>}
         {p.dados ? (
-          <dl className="numeros">
-            <div className={p.dados.atrasadas ? "alerta" : ""}><dt>{p.dados.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>{p.dados.atrasadas}</dd></div>
-            <div><dt>a pagar</dt><dd>{reais(p.dados.a_pagar_centavos)}</dd></div>
-          </dl>
+          <ul className="numeros">
+            <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><span>{p.dados.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</span><Icone nome="seta" /></a></li>
+            <li><a href="#acertos"><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><span>a pagar</span><Icone nome="seta" /></a></li>
+          </ul>
         ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
           <div className="reserva">
-            <dl className="numeros" aria-hidden="true">
-              <div><dt>remessas atrasadas</dt><dd>0</dd></div>
-              <div><dt>a pagar</dt><dd>{reais(100000)}</dd></div>
-            </dl>
+            <ul className="numeros" aria-hidden="true">
+              <li><a><strong>0</strong><span>remessas atrasadas</span><Icone nome="seta" /></a></li>
+              <li><a><strong>{reais(100000)}</strong><span>a pagar</span><Icone nome="seta" /></a></li>
+            </ul>
           </div>
         )}
         {(p.dados || !p.erro) && (dados ? dados.length > 0 && dados.length < api.LIMITE && <Geral lista={dados} /> : p.dados?.pecas_na_rua !== 0 && !erro && <div className="geral" />)}
