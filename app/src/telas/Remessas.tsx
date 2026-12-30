@@ -72,7 +72,7 @@ export function Inicio() {
           <section className="bloco">
             <div className="cabeca"><h2>Remessas abertas</h2>{proximo.botao}</div>
             {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados.slice(0, URGENTES)} /> : <Vazio>Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.</Vazio>}
-            {dados && dados.length > URGENTES && <p>Estas são as {URGENTES} mais urgentes. <a href="#remessas">Ver todas as abertas</a></p>}
+            {dados && dados.length > URGENTES && <div className="linha"><p>Estas são as {URGENTES} mais urgentes.</p><a className="botao" href="#remessas">Ver todas as abertas</a></div>}
           </section>
         )}
       </div>

@@ -39,7 +39,7 @@ export function Detalhe({ id }: { id: string }) {
   const [previa] = useState(memoria.get(`previa-${id}`)?.dados as api.Remessa | undefined);
   const r = dados === undefined ? previa : dados;
   if (r === undefined) return <><Faixa titulo="Remessa" antes={<Voltar />}><p>&nbsp;</p><p className="invisivel"><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
-  if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a href="#remessas">Ver todas as remessas</a></div></>;
+  if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a className="botao" href="#remessas">Ver todas as remessas</a></div></>;
   const esperando = <Carregando erro={erro} tentar={tentar} />;
   const aberta = r.status === "aberta";
   return (

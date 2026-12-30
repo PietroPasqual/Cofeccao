@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../api";
-import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
+import { BotaoAcao, Carregando, Faixa, Icone, useDados, useSessao } from "../base";
 import { numero, pecas } from "../formato";
 import { EditarFaccao, NovaFaccao, NovoLote } from "../janelas";
 
@@ -38,7 +38,7 @@ export function Cadastros() {
             <ul className="lista">
               {f.dados.map((x) => (
                 <li key={x.id} className="linha">
-                  <div><h3><a href={`#faccao/${x.id}`}>{x.nome}</a></h3><p className="suave">{x.ativa ? x.contato || "Sem contato" : "Desativada, não recebe remessa nova"}</p></div>
+                  <div><h3><a href={`#faccao/${x.id}`}>{x.nome}<Icone nome="seta" /></a></h3><p className="suave">{x.ativa ? x.contato || "Sem contato" : "Desativada, não recebe remessa nova"}</p></div>
                   <div className="acoes">
                     <button type="button" aria-label={`Editar ${x.nome}`} onClick={() => setJanela(x)}>Editar</button>
                     <BotaoAcao acao={async () => {
@@ -54,7 +54,7 @@ export function Cadastros() {
         <section className={`bloco ${aba === "lotes" ? "" : "fora"}`}>
           <div className="linha"><h2>Lotes</h2><button type="button" onClick={() => setJanela("lote")}>Adicionar lote</button></div>
           {!l.dados ? <Carregando {...l} /> : l.dados.length ? (
-            <ul className="lista">{l.dados.map((x) => <li key={x.id}><h3><a href={`#lote/${x.id}`}>{x.modelo}</a></h3><p className="suave">{pecas(x.quantidade)} no lote, {numero(x.saldo)} para enviar</p></li>)}</ul>
+            <ul className="lista">{l.dados.map((x) => <li key={x.id}><h3><a href={`#lote/${x.id}`}>{x.modelo}<Icone nome="seta" /></a></h3><p className="suave">{pecas(x.quantidade)} no lote, {numero(x.saldo)} para enviar</p></li>)}</ul>
           ) : <div className="vazio"><p>Nenhum lote ainda.</p></div>}
         </section>
       </div>

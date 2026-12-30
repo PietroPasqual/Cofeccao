@@ -67,9 +67,9 @@ export function Entrar({ linkRuim, comecaEm }: { linkRuim: boolean; comecaEm: "e
         </section>
       )}
       <div className="acoes">
-        {modo !== "entrar" && <button type="button" className="texto" onClick={trocar("entrar")}>Já tenho conta</button>}
-        {modo !== "criar" && <button type="button" className="texto" onClick={trocar("criar")}>Criar conta</button>}
-        {modo !== "link" && <button type="button" className="texto" onClick={trocar("link")}>Esqueci a senha</button>}
+        {modo !== "entrar" && <button type="button" onClick={trocar("entrar")}>Já tenho conta</button>}
+        {modo !== "criar" && <button type="button" onClick={trocar("criar")}>Criar conta</button>}
+        {modo !== "link" && <button type="button" onClick={trocar("link")}>Esqueci a senha</button>}
       </div>
     </Porta>
   );
@@ -101,7 +101,7 @@ export function CriarEmpresa({ pronto }: { pronto: () => void }) {
       }}>
         <Campo nome="nome" rotulo="Nome da confecção" maxLength={80} />
       </Formulario>
-      <button type="button" className="texto" onClick={() => void api.sair()}>Sair</button>
+      <button type="button" onClick={() => void api.sair()}>Sair</button>
     </Porta>
   );
 }

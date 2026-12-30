@@ -47,7 +47,7 @@ h2 { font-size: var(--texto-g); line-height: 1.25; }
 h3, .nome { font-size: 1.0625rem; line-height: 1.35; }
 a { color: var(--principal); }
 svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.conteudo > a { display: inline-flex; align-items: center; min-height: var(--toque); }
+.conteudo > .botao { justify-self: start; }
 .invisivel { visibility: hidden; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
@@ -59,7 +59,8 @@ main:focus { outline: none; }
 
 .tarja { background: var(--texto); color: var(--sobre-cor); }
 .tarja p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
-.tarja a, .rodape a { display: inline-flex; align-items: center; min-height: var(--toque); color: inherit; font-weight: 600; }
+.tarja p { padding-block: 4px; }
+.tarja .botao { min-height: 44px; padding: 6px 12px; border-color: transparent; }
 .topo { z-index: 1; background: var(--superficie); border-bottom: 1px solid var(--linha); }
 .topo .largura { display: flex; align-items: stretch; justify-content: space-between; gap: 24px; min-height: 60px; }
 .topo a { color: inherit; text-decoration: none; }
@@ -110,8 +111,6 @@ button.perigo { border-color: var(--atraso); color: var(--atraso); }
 button.perigo:hover { background: var(--atraso-suave); }
 dialog button.perigo { background: var(--atraso); color: var(--sobre-cor); }
 dialog button.perigo:hover { background: color-mix(in srgb, var(--atraso) 86%, black); }
-button.texto { border-color: transparent; background: none; color: var(--principal); padding-inline: 8px; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
-button.texto:hover { color: var(--texto); text-decoration-thickness: 2px; }
 button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 button svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
 .largo { width: 100%; }
@@ -143,8 +142,10 @@ kbd { padding: 1px 7px; border: 1px solid var(--borda-campo); border-radius: var
 .linha > :first-child { flex: 1 1 7rem; }
 .linha > :last-child { flex: 0 1 auto; }
 h2[id] { scroll-margin-top: 20px; }
-h3 a { display: inline-flex; align-items: center; min-height: var(--toque); color: var(--texto); text-decoration-color: var(--principal); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-h3 a:hover { color: var(--principal); }
+h3 a, .itens a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--toque); color: var(--principal); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+h3 a { font-weight: 700; }
+h3 a svg, .itens a svg { width: 1rem; height: 1rem; stroke-width: 2.5; }
+h3 a:hover, .itens a:hover { color: var(--texto); }
 .lista a.remessa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; margin: -16px; padding: 12px 16px; color: inherit; text-decoration: none; border-radius: var(--raio); }
 .lista a.remessa:hover { background: var(--principal-suave); }
 .lista a.remessa:focus-visible { outline-offset: -3px; }
@@ -163,7 +164,7 @@ h3 a:hover { color: var(--principal); }
 .itens { border-block: 1px solid var(--linha); }
 .itens li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: baseline; padding-bottom: 12px; }
 .itens li + li { border-top: 1px solid var(--linha); }
-.itens a { grid-column: 1 / -1; display: inline-flex; align-items: center; min-height: var(--toque); overflow-wrap: anywhere; }
+.itens a { grid-column: 1 / -1; }
 .itens span { color: var(--texto-suave); }
 .itens strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -190,7 +191,7 @@ h3 a:hover { color: var(--principal); }
 .contagem.quatro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
 .contagem .faltantes dt::before { background: var(--cor); }
 .perdidas { color: var(--atraso); font-weight: 700; }
-.volta { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: var(--toque); margin: -12px 0 -8px -4px; padding-right: 8px; font-weight: 600; }
+.volta { justify-self: start; gap: 4px; margin: -8px 0 8px; padding: 6px 16px 6px 10px; }
 .volta svg { width: 1.125rem; height: 1.125rem; stroke-width: 2.5; }
 .fio li { padding-block: 10px; overflow-wrap: anywhere; }
 .fio li:first-child { padding-top: 0; }
@@ -206,7 +207,6 @@ h3 a:hover { color: var(--principal); }
 .reserva > * { grid-area: 1 / 1; }
 .reserva .numeros a > * { visibility: hidden; }
 .rodape { padding-block: 16px calc(76px + 16px + env(safe-area-inset-bottom, 0px)); color: var(--texto-suave); }
-.rodape .texto { color: var(--texto-suave); padding-left: 0; margin-right: 12px; }
 
 dialog { scroll-padding-bottom: 100px; width: min(480px, 100%); max-width: 100%; max-height: calc(100dvh - var(--teclado, 0px)); margin: auto auto var(--teclado, 0px); padding: 24px 16px 0; border: 0; border-radius: 12px 12px 0 0; background: var(--superficie); color: inherit; overflow-y: auto; }
 dialog::backdrop { background: var(--sombra); }
@@ -235,9 +235,9 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 .exemplo { display: none; }
 .acesso { width: 100%; max-width: 440px; margin-inline: auto; padding: 28px max(20px, var(--lado)); display: grid; gap: 20px; align-content: start; }
 .acesso .bloco { gap: 20px; }
-.acesso .texto { justify-self: start; margin-left: -9px; margin-right: 9px; }
 .acesso h2 { font-size: 1.5rem; }
 .acesso form button { width: 100%; }
+.acesso > .acoes button { flex: 1 1 auto; }
 
 .quadro { width: 100%; border-collapse: collapse; background: var(--superficie); border: 1px solid var(--linha); font-variant-numeric: tabular-nums; }
 .quadro th { padding: 0; background: var(--superficie); border-bottom: 1px solid var(--borda-campo); text-align: right; }
@@ -322,6 +322,10 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   .apresentacao > .chamada { font-size: 1.125rem; }
   .exemplo { display: grid; gap: 16px; max-width: 480px; margin-top: 8px; padding: 20px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie); }
   .acesso { align-content: center; padding-block: 64px; }
+}
+@media (max-width: 639px) {
+  .fichas .acoes button { flex: 1 1 auto; }
+  .fichas .acoes .principal { flex-basis: 100%; }
 }
 @media (max-width: 899px) {
   .fora { display: none; }

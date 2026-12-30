@@ -35,7 +35,7 @@ function Ligadas({ dono, id }: { dono: "faccao_id" | "lote_id"; id: string }) {
 }
 
 const NaoAchei = ({ titulo, para }: { titulo: string; para: string }) => (
-  <><Faixa titulo={titulo} /><div className="largura conteudo"><a href={`#${para}`}>Ver cadastros</a></div></>
+  <><Faixa titulo={titulo} /><div className="largura conteudo"><a className="botao" href={`#${para}`}>Ver cadastros</a></div></>
 );
 
 export function TelaFaccao({ id }: { id: string }) {

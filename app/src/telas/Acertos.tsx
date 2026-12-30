@@ -1,11 +1,11 @@
 import { useState } from "react";
 import * as api from "../api";
-import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
+import { BotaoAcao, Carregando, Faixa, Icone, useDados, useSessao } from "../base";
 import { boas, dataCurta, diaMes, fimDaPrevisao, numero, pecas, previstoCentavos, reais } from "../formato";
 import { DesfazerAcerto, GerarAcerto } from "../janelas";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
-  <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}</a><span>{boas(r.boas)} a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
+  <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}<Icone nome="seta" /></a><span>{boas(r.boas)} a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
 );
 
 function porFaccao<T extends api.Previsto>(lista: T[]) {
@@ -74,7 +74,7 @@ export function Acertos() {
               ? <BotaoAcao acao={marcar(a, false)}>Desfazer pagamento</BotaoAcao>
               : <BotaoAcao className="principal" acao={marcar(a, true)}>Marcar como pago</BotaoAcao>)}
             <button type="button" onClick={() => void copiar(a)}>Copiar resumo</button>
-            {dono && !a.pago_em && <button type="button" className="texto" onClick={() => setDesfazendo(a)}>Desfazer acerto</button>}
+            {dono && !a.pago_em && <button type="button" onClick={() => setDesfazendo(a)}>Desfazer acerto</button>}
           </div>
         </li>
       ))}

@@ -399,7 +399,7 @@ export function Vivo({ children }: { children: string }) {
 }
 
 export const Voltar = ({ para = "remessas" }: { para?: string }) => (
-  <a className="volta" href={`#${para}`} onClick={(e) => {
+  <a className="botao volta" href={`#${para}`} onClick={(e) => {
     if (!veioDeLista()) return;
     e.preventDefault();
     history.back();

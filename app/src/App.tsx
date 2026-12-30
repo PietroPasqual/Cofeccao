@@ -172,7 +172,7 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
   const atual = id ? "remessas" : cadastro ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, ...sessao }}>
-      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a href="/?criar">Criar conta</a></p></div>}
+      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/?criar">Criar conta</a></p></div>}
       <header className="topo">
         <div className="largura">
           <a className="marca" href="#inicio"><Marca />Alinhavo</a>
@@ -190,8 +190,8 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
           {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
-      <footer className="rodape largura">{exemplo ? <a href="/">Sair do teste</a> : <button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button>}
-        <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" className="texto" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
+      <footer className="rodape largura">{exemplo ? <a className="botao" href="/">Sair do teste</a> : <button type="button" onClick={() => void api.sair()}>Sair da conta</button>}
+        <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
       </footer>
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>
