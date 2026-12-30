@@ -5,15 +5,15 @@ import { numero, pecas } from "../formato";
 import { NovaFaccao, NovoLote } from "../janelas";
 
 export function Cadastros() {
-  const { mudou } = useSessao();
-  const f = useDados(api.faccoes, "faccoes");
-  const l = useDados(api.lotes, "lotes");
+  const { membro, mudou } = useSessao();
+  const f = useDados(() => api.faccoes(membro.empresa_id), "faccoes");
+  const l = useDados(() => api.lotes(membro.empresa_id), "lotes");
   const [janela, setJanela] = useState<"faccao" | "lote" | null>(null);
   const fechar = () => setJanela(null);
   return (
     <>
       <Faixa titulo="Cadastros" />
-      <div className="largura conteudo">
+      <div className="largura conteudo colunas">
         <section className="bloco">
           <div className="linha"><h2>Facções</h2><button type="button" onClick={() => setJanela("faccao")}>Adicionar facção</button></div>
           {!f.dados ? <Carregando {...f} /> : f.dados.length ? (

@@ -2,7 +2,7 @@ create schema interno;
 
 create table public.empresas (
   id uuid primary key default gen_random_uuid(),
-  nome text not null check (btrim(nome) <> '' and length(nome) <= 80),
+  nome text not null check (nome ~ '[[:alnum:]]' and length(nome) <= 80),
   criado_em timestamptz not null default now()
 );
 
@@ -17,21 +17,25 @@ create index membros_user on public.membros (user_id);
 create table public.faccoes (
   id uuid primary key default gen_random_uuid(),
   empresa_id uuid not null references public.empresas on delete cascade,
-  nome text not null check (btrim(nome) <> '' and length(nome) <= 80),
+  nome text not null check (nome ~ '[[:alnum:]]' and length(nome) <= 80),
   contato text check (length(contato) <= 40),
   ativa boolean not null default true,
+  chave uuid not null,
   criado_em timestamptz not null default now(),
-  unique (empresa_id, id)
+  unique (empresa_id, id),
+  unique (empresa_id, chave)
 );
 create unique index faccoes_nome on public.faccoes (empresa_id, lower(btrim(nome)));
 
 create table public.lotes (
   id uuid primary key default gen_random_uuid(),
   empresa_id uuid not null references public.empresas on delete cascade,
-  modelo text not null check (btrim(modelo) <> '' and length(modelo) <= 80),
+  modelo text not null check (modelo ~ '[[:alnum:]]' and length(modelo) <= 80),
   quantidade integer not null check (quantidade between 1 and 1000000),
+  chave uuid not null,
   criado_em timestamptz not null default now(),
-  unique (empresa_id, id)
+  unique (empresa_id, id),
+  unique (empresa_id, chave)
 );
 
 create table public.acertos (
@@ -52,7 +56,7 @@ create table public.remessas (
   faccao_id uuid not null,
   quantidade integer not null check (quantidade between 1 and 1000000),
   preco_centavos integer not null check (preco_centavos between 0 and 10000000),
-  prazo date not null,
+  prazo date not null check (prazo between date '2000-01-01' and date '2100-12-31'),
   status text not null default 'aberta' check (status in ('aberta', 'encerrada', 'cancelada')),
   acerto_id uuid,
   encerrada_em timestamptz,
@@ -77,9 +81,9 @@ create table public.retornos (
   defeito integer not null default 0 check (defeito >= 0),
   observacao text check (length(observacao) <= 500),
   chave uuid not null,
-  criado_por uuid references auth.users,
+  criado_por uuid references auth.users on delete set null,
   estornado_em timestamptz,
-  estornado_por uuid references auth.users,
+  estornado_por uuid references auth.users on delete set null,
   criado_em timestamptz not null default now(),
   check (boas + defeito > 0),
   unique (remessa_id, chave),
@@ -94,9 +98,9 @@ create table public.eventos (
   tipo text not null,
   dados jsonb not null default '{}',
   autor text not null check (autor in ('usuario', 'sistema')),
-  criado_por uuid references auth.users,
+  criado_por uuid references auth.users on delete set null,
   criado_em timestamptz not null default now(),
-  check ((autor = 'usuario') = (criado_por is not null)),
+  check (autor = 'usuario' or criado_por is null),
   foreign key (empresa_id, remessa_id) references public.remessas (empresa_id, id)
 );
 create index eventos_remessa on public.eventos (empresa_id, remessa_id);
@@ -104,6 +108,10 @@ create index eventos_remessa on public.eventos (empresa_id, remessa_id);
 create function interno.eh_membro(p_empresa uuid) returns boolean
 language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.membros m where m.empresa_id = p_empresa and m.user_id = (select auth.uid())) $$;
+
+create function interno.minhas_empresas() returns setof uuid
+language sql stable security definer set search_path = '' as
+$$ select m.empresa_id from public.membros m where m.user_id = (select auth.uid()) $$;
 
 create function interno.exigir_dono(p_empresa uuid) returns void
 language plpgsql stable security definer set search_path = '' as
@@ -141,6 +149,9 @@ declare
   v_dados jsonb := jsonb_build_object('depois', to_jsonb(new) - 'contato');
 begin
   if tg_op = 'UPDATE' then
+    if new is not distinct from old then
+      return new;
+    end if;
     v_dados := v_dados || jsonb_build_object(
       'antes', to_jsonb(old) - 'contato',
       'contato_mudou', to_jsonb(old) -> 'contato' is distinct from to_jsonb(new) -> 'contato'
@@ -196,10 +207,100 @@ begin
   if coalesce(btrim(p_nome), '') = '' then
     perform interno.recusar('Digite o nome da confecção.', 'nome');
   end if;
+  if length(btrim(p_nome)) > 80 then
+    perform interno.recusar('Use até 80 letras no nome.', 'nome');
+  end if;
   insert into public.empresas (nome) values (btrim(p_nome)) returning id into v_empresa;
   insert into public.membros (empresa_id, user_id, papel) values (v_empresa, v_usuario, 'dono');
   perform interno.registrar_evento(v_empresa, null, 'empresa_criada');
   return v_empresa;
+end
+$$;
+
+create function interno.travar_empresa(p_empresa uuid) returns void
+language plpgsql security definer set search_path = '' as
+$$
+begin
+  perform 1 from public.empresas where id = p_empresa and interno.eh_membro(id) for update;
+  if not found then
+    perform interno.recusar('Confecção não encontrada.');
+  end if;
+end
+$$;
+
+create function public.criar_faccao(p_empresa_id uuid, p_nome text, p_contato text, p_chave uuid) returns uuid
+language plpgsql security definer set search_path = '' as
+$$
+declare
+  v_nome text := btrim(p_nome);
+  v_contato text := nullif(btrim(p_contato), '');
+  x public.faccoes;
+  v_id uuid;
+begin
+  if p_chave is null then
+    perform interno.recusar('Falta a chave de envio.');
+  end if;
+  perform interno.travar_empresa(p_empresa_id);
+  select * into x from public.faccoes where empresa_id = p_empresa_id and chave = p_chave;
+  if found then
+    if (x.nome, x.contato) is distinct from (v_nome, v_contato) then
+      perform interno.recusar('Esta facção já foi salva como ' || x.nome || '. Feche e confira em Cadastros.');
+    end if;
+    return x.id;
+  end if;
+  if v_nome is null or v_nome !~ '[[:alnum:]]' then
+    perform interno.recusar('Digite o nome da facção.', 'nome');
+  end if;
+  if length(v_nome) > 80 then
+    perform interno.recusar('Use até 80 letras no nome.', 'nome');
+  end if;
+  if length(v_contato) > 40 then
+    perform interno.recusar('Use até 40 letras no contato.', 'contato');
+  end if;
+  if exists (select 1 from public.faccoes where empresa_id = p_empresa_id and lower(btrim(nome)) = lower(v_nome)) then
+    perform interno.recusar('Já existe uma facção com esse nome.', 'nome');
+  end if;
+  if (select count(*) from public.faccoes where empresa_id = p_empresa_id) >= 2000 then
+    perform interno.recusar('Sua confecção chegou ao limite de facções. Fale com o suporte.');
+  end if;
+  insert into public.faccoes (empresa_id, nome, contato, chave) values (p_empresa_id, v_nome, v_contato, p_chave) returning id into v_id;
+  return v_id;
+end
+$$;
+
+create function public.criar_lote(p_empresa_id uuid, p_modelo text, p_quantidade integer, p_chave uuid) returns uuid
+language plpgsql security definer set search_path = '' as
+$$
+declare
+  v_modelo text := btrim(p_modelo);
+  x public.lotes;
+  v_id uuid;
+begin
+  if p_chave is null then
+    perform interno.recusar('Falta a chave de envio.');
+  end if;
+  perform interno.travar_empresa(p_empresa_id);
+  select * into x from public.lotes where empresa_id = p_empresa_id and chave = p_chave;
+  if found then
+    if (x.modelo, x.quantidade) is distinct from (v_modelo, p_quantidade) then
+      perform interno.recusar('Este lote já foi salvo como ' || x.modelo || ', com ' || interno.pecas(x.quantidade) || '. Feche e confira em Cadastros.');
+    end if;
+    return x.id;
+  end if;
+  if v_modelo is null or v_modelo !~ '[[:alnum:]]' then
+    perform interno.recusar('Digite o modelo da peça.', 'modelo');
+  end if;
+  if length(v_modelo) > 80 then
+    perform interno.recusar('Use até 80 letras no modelo.', 'modelo');
+  end if;
+  if p_quantidade is null or p_quantidade not between 1 and 1000000 then
+    perform interno.recusar('Digite de 1 a 1.000.000 de peças.', 'quantidade');
+  end if;
+  if (select count(*) from public.lotes where empresa_id = p_empresa_id) >= 20000 then
+    perform interno.recusar('Sua confecção chegou ao limite de lotes. Fale com o suporte.');
+  end if;
+  insert into public.lotes (empresa_id, modelo, quantidade, chave) values (p_empresa_id, v_modelo, p_quantidade, p_chave) returning id into v_id;
+  return v_id;
 end
 $$;
 
@@ -209,8 +310,10 @@ $$
 declare
   l public.lotes;
   f public.faccoes;
+  x public.remessas;
   v_id uuid;
   v_saldo bigint;
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if p_chave is null then
     perform interno.recusar('Falta a chave de envio.');
@@ -219,9 +322,12 @@ begin
   if not found then
     perform interno.recusar('Escolha o lote.', 'loteId');
   end if;
-  select id into v_id from public.remessas where empresa_id = l.empresa_id and chave = p_chave;
+  select * into x from public.remessas where empresa_id = l.empresa_id and chave = p_chave;
   if found then
-    return v_id;
+    if (x.faccao_id, x.lote_id, x.quantidade, x.preco_centavos, x.prazo) is distinct from (p_faccao_id, p_lote_id, p_quantidade, p_preco_centavos, p_prazo) then
+      perform interno.recusar('Esta remessa já foi salva com ' || interno.pecas(x.quantidade) || ' e os valores de antes. Feche e confira na lista.');
+    end if;
+    return x.id;
   end if;
   select * into f from public.faccoes where id = p_faccao_id and empresa_id = l.empresa_id for share;
   if not found then
@@ -242,6 +348,9 @@ begin
   end if;
   if p_prazo is null then
     perform interno.recusar('Escolha a data de entrega.', 'prazo');
+  end if;
+  if p_prazo not between v_hoje - 730 and v_hoje + 730 then
+    perform interno.recusar('Confira o ano da data de entrega.', 'prazo');
   end if;
   insert into public.remessas (empresa_id, lote_id, faccao_id, quantidade, preco_centavos, prazo, chave)
   values (l.empresa_id, l.id, f.id, p_quantidade, p_preco_centavos, p_prazo, p_chave) returning id into v_id;
@@ -307,14 +416,18 @@ declare
   v_boas integer := coalesce(p_boas, 0);
   v_defeito integer := coalesce(p_defeito, 0);
   v_pendentes bigint;
+  x public.retornos;
   v_id uuid;
 begin
   if p_chave is null then
     perform interno.recusar('Falta a chave de envio.');
   end if;
-  select id into v_id from public.retornos where remessa_id = r.id and chave = p_chave;
+  select * into x from public.retornos where remessa_id = r.id and chave = p_chave;
   if found then
-    return v_id;
+    if (x.boas, x.defeito) is distinct from (v_boas, v_defeito) then
+      perform interno.recusar('Este retorno já foi salvo com ' || x.boas || ' boas e ' || x.defeito || ' com defeito. Feche e confira a remessa.');
+    end if;
+    return x.id;
   end if;
   if r.status <> 'aberta' then
     perform interno.recusar('Esta remessa não está mais aberta.');
@@ -325,6 +438,9 @@ begin
   v_pendentes := r.quantidade - interno.voltaram(r.id);
   if v_boas::bigint + v_defeito > v_pendentes then
     perform interno.recusar(case when v_pendentes = 1 then 'Só falta ' else 'Só faltam ' end || interno.pecas(v_pendentes) || ' nesta remessa.', 'boas');
+  end if;
+  if length(p_observacao) > 500 then
+    perform interno.recusar('Use até 500 letras na observação.');
   end if;
   insert into public.retornos (empresa_id, remessa_id, boas, defeito, observacao, chave, criado_por)
   values (r.empresa_id, r.id, v_boas, v_defeito, nullif(btrim(p_observacao), ''), p_chave, auth.uid()) returning id into v_id;
@@ -358,21 +474,27 @@ begin
 end
 $$;
 
-create function public.encerrar_remessa(p_remessa_id uuid) returns void
+create function public.encerrar_remessa(p_remessa_id uuid, p_boas bigint default null, p_pendentes bigint default null) returns void
 language plpgsql security definer set search_path = '' as
 $$
 declare
   r public.remessas := interno.travar_remessa(p_remessa_id);
+  v_boas bigint;
+  v_pendentes bigint := r.quantidade - interno.voltaram(r.id);
 begin
   if r.status <> 'aberta' then
     perform interno.recusar('Esta remessa não está mais aberta.');
   end if;
+  select coalesce(sum(boas), 0) into v_boas from public.retornos where remessa_id = r.id and estornado_em is null;
+  if coalesce(p_boas, v_boas) <> v_boas or coalesce(p_pendentes, v_pendentes) <> v_pendentes then
+    perform interno.recusar('Os números mudaram enquanto você olhava. Confira e tente de novo.');
+  end if;
   update public.remessas set status = 'encerrada', encerrada_em = now() where id = r.id;
-  perform interno.registrar_evento(r.empresa_id, r.id, 'remessa_encerrada', jsonb_build_object('faltantes', r.quantidade - interno.voltaram(r.id)));
+  perform interno.registrar_evento(r.empresa_id, r.id, 'remessa_encerrada', jsonb_build_object('faltantes', v_pendentes));
 end
 $$;
 
-create function public.gerar_acerto(p_faccao_id uuid) returns uuid
+create function public.gerar_acerto(p_faccao_id uuid, p_total_centavos bigint default null) returns uuid
 language plpgsql security definer set search_path = '' as
 $$
 declare
@@ -397,6 +519,9 @@ begin
   select coalesce(sum(t.boas::bigint * r.preco_centavos), 0) into v_total
   from public.remessas r join public.retornos t on t.remessa_id = r.id and t.estornado_em is null
   where r.id = any (v_ids);
+  if p_total_centavos <> v_total then
+    perform interno.recusar('O valor mudou enquanto você olhava. Confira e tente de novo.');
+  end if;
   insert into public.acertos (empresa_id, faccao_id, total_centavos) values (f.empresa_id, f.id, v_total) returning id into v_id;
   update public.remessas set acerto_id = v_id where id = any (v_ids);
   perform interno.registrar_evento(f.empresa_id, x, 'acerto_gerado', jsonb_build_object('acerto_id', v_id)) from unnest(v_ids) x;
@@ -443,7 +568,8 @@ select
   case when r.status = 'aberta' then r.quantidade - t.boas - t.defeito else 0 end as pendentes,
   case when r.status = 'encerrada' then r.quantidade - t.boas - t.defeito else 0 end as faltantes,
   t.boas * r.preco_centavos as valor_centavos,
-  r.status = 'aberta' and r.prazo < (now() at time zone 'America/Sao_Paulo')::date as atrasada
+  r.status = 'aberta' and r.prazo < (now() at time zone 'America/Sao_Paulo')::date as atrasada,
+  (select a.pago_em from public.acertos a where a.empresa_id = r.empresa_id and a.id = r.acerto_id) as pago_em
 from public.remessas r
 join public.lotes l on l.id = r.lote_id
 join public.faccoes f on f.id = r.faccao_id
@@ -478,39 +604,41 @@ alter table public.remessas enable row level security;
 alter table public.retornos enable row level security;
 alter table public.eventos enable row level security;
 
-create policy ler on public.empresas for select to authenticated using (interno.eh_membro(id));
-create policy ler on public.membros for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.faccoes for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.lotes for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.acertos for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.remessas for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.retornos for select to authenticated using (interno.eh_membro(empresa_id));
-create policy ler on public.eventos for select to authenticated using (interno.eh_membro(empresa_id));
-create policy criar on public.faccoes for insert to authenticated with check (interno.eh_membro(empresa_id));
-create policy editar on public.faccoes for update to authenticated using (interno.eh_membro(empresa_id)) with check (interno.eh_membro(empresa_id));
-create policy criar on public.lotes for insert to authenticated with check (interno.eh_membro(empresa_id));
+create policy ler on public.empresas for select to authenticated using (id in (select interno.minhas_empresas()));
+create policy ler on public.membros for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.faccoes for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.lotes for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.acertos for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.remessas for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.retornos for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy ler on public.eventos for select to authenticated using (empresa_id in (select interno.minhas_empresas()));
+create policy editar on public.faccoes for update to authenticated using (empresa_id in (select interno.minhas_empresas())) with check (empresa_id in (select interno.minhas_empresas()));
 
 revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
 grant select on public.empresas, public.membros, public.faccoes, public.lotes, public.acertos, public.remessas, public.retornos, public.eventos to authenticated;
 grant select on public.remessas_resumo, public.lotes_saldo, public.painel to authenticated;
-grant insert (empresa_id, nome, contato), update (nome, contato, ativa) on public.faccoes to authenticated;
-grant insert (empresa_id, modelo, quantidade) on public.lotes to authenticated;
+grant update (nome, contato, ativa) on public.faccoes to authenticated;
 
 alter default privileges revoke execute on functions from public;
 alter default privileges in schema public revoke execute on functions from anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 revoke execute on all functions in schema interno from public;
 grant usage on schema interno to authenticated;
-grant execute on function interno.eh_membro(uuid) to authenticated;
+grant execute on function interno.minhas_empresas() to authenticated;
 grant execute on function
   public.criar_empresa(text),
+  public.criar_faccao(uuid, text, text, uuid),
+  public.criar_lote(uuid, text, integer, uuid),
   public.criar_remessa(uuid, uuid, integer, integer, date, uuid),
   public.corrigir_quantidade(uuid, integer),
   public.cancelar_remessa(uuid),
   public.registrar_retorno(uuid, integer, integer, uuid, text),
   public.estornar_retorno(uuid),
-  public.encerrar_remessa(uuid),
-  public.gerar_acerto(uuid),
+  public.encerrar_remessa(uuid, bigint, bigint),
+  public.gerar_acerto(uuid, bigint),
   public.marcar_pago(uuid, boolean)
 to authenticated;
 grant execute on function public.excluir_empresa(uuid) to service_role;

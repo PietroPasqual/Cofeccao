@@ -1,82 +1,118 @@
 import { createClient } from "@supabase/supabase-js";
-import { ErroCampo, traduzir } from "./erros";
+import { ErroCampo, SEM_CONEXAO, traduzir } from "./erros";
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE = import.meta.env.VITE_SUPABASE_CHAVE as string | undefined;
 if (!URL || !CHAVE) throw new Error("Defina VITE_SUPABASE_URL e VITE_SUPABASE_CHAVE no arquivo app/.env.local");
 
-export const supabase = createClient(URL, CHAVE, { auth: { flowType: "pkce" } });
+const SESSAO = "remessa-sessao";
+export const supabase = createClient(URL, CHAVE, {
+  auth: { flowType: "pkce", storageKey: SESSAO },
+  db: { retry: false },
+  global: { fetch: (alvo, opcoes) => fetch(alvo, { ...opcoes, signal: opcoes?.signal ?? AbortSignal.timeout(15_000) }) },
+});
+export const temSessaoGuardada = () => localStorage.getItem(SESSAO) !== null;
 
 export interface Faccao { id: string; nome: string; contato: string | null; ativa: boolean }
 export interface Lote { id: string; modelo: string; quantidade: number; saldo: number }
 export interface Remessa {
   id: string; lote_id: string; faccao_id: string; modelo: string; faccao: string; quantidade: number; preco_centavos: number; prazo: string;
   status: "aberta" | "encerrada" | "cancelada"; acerto_id: string | null; boas: number; defeito: number; pendentes: number; faltantes: number;
-  valor_centavos: number; atrasada: boolean;
+  valor_centavos: number; atrasada: boolean; pago_em: string | null;
 }
 export interface Retorno { id: string; boas: number; defeito: number; estornado_em: string | null; criado_em: string }
 export interface Evento { id: number; tipo: string; dados: Record<string, unknown>; criado_em: string }
-export interface Acerto { id: string; faccao_id: string; total_centavos: number; pago_em: string | null }
+export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string }; itens: Remessa[] }
 export interface Painel { empresa_id: string; nome: string; atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador" }
 export type Filtro = "abertas" | "atrasadas" | "encerradas" | "todas";
 
 export const LIMITE = 200;
+export const PAGOS = 50;
 const PAGINA = 1000;
 
-async function certo<T>(pedido: PromiseLike<{ data: unknown; error: { message: string; code?: string; hint?: string | null } | null }>): Promise<T> {
-  const { data, error } = await pedido;
-  if (error) throw traduzir(error);
+type Resposta = PromiseLike<{ data: unknown; status: number; error: { message: string; code?: string; hint?: string | null } | null }>;
+
+async function certo<T>(pedido: Resposta): Promise<T> {
+  const { data, error, status } = await pedido;
+  if (error) throw traduzir(error, status);
   return data as T;
 }
 
-export const membro = async (usuario: string) =>
-  (await certo<Membro[]>(supabase.from("membros").select("empresa_id,papel").eq("user_id", usuario).limit(1)))[0] ?? null;
-export const painel = (empresa: string) => certo<Painel>(supabase.from("painel").select().eq("empresa_id", empresa).single());
-export const faccoes = () => certo<Faccao[]>(supabase.from("faccoes").select("id,nome,contato,ativa").order("nome"));
-export const lotes = () => certo<Lote[]>(supabase.from("lotes_saldo").select("id,modelo,quantidade,saldo").order("criado_em", { ascending: false }));
+async function todas<T>(pedido: () => { range: (de: number, ate: number) => Resposta }) {
+  const tudo: T[] = [];
+  for (;;) {
+    const parte = await certo<T[]>(pedido().range(tudo.length, tudo.length + PAGINA - 1));
+    tudo.push(...parte);
+    if (parte.length < PAGINA) return tudo;
+  }
+}
 
-export function remessas(filtro: Filtro) {
-  const q = supabase.from("remessas_resumo").select();
+const resumos = (empresa: string) => supabase.from("remessas_resumo").select().eq("empresa_id", empresa);
+
+export const membro = async (usuario: string) =>
+  (await certo<Membro[]>(supabase.from("membros").select("empresa_id,papel").eq("user_id", usuario).order("empresa_id").limit(1)))[0] ?? null;
+export const painel = (empresa: string) => certo<Painel>(supabase.from("painel").select().eq("empresa_id", empresa).single());
+export const faccoes = (empresa: string) =>
+  todas<Faccao>(() => supabase.from("faccoes").select("id,nome,contato,ativa").eq("empresa_id", empresa).order("nome").order("id"));
+
+const saldos = (empresa: string) =>
+  supabase.from("lotes_saldo").select("id,modelo,quantidade,saldo").eq("empresa_id", empresa).order("criado_em", { ascending: false }).order("id");
+export const lotes = (empresa: string) => todas<Lote>(() => saldos(empresa));
+
+export async function cadastros(empresa: string) {
+  const [f, comSaldo, algum] = await Promise.all([
+    faccoes(empresa),
+    todas<Lote>(() => saldos(empresa).gt("saldo", 0)),
+    certo<Lote[]>(supabase.from("lotes").select("id").eq("empresa_id", empresa).limit(1)),
+  ]);
+  return { faccoes: f, lotes: comSaldo, temLote: algum.length > 0 };
+}
+
+export function remessas(empresa: string, filtro: Filtro) {
+  const q = resumos(empresa);
   if (filtro === "abertas") return certo<Remessa[]>(q.eq("status", "aberta").order("prazo").order("id").limit(LIMITE));
   if (filtro === "atrasadas") return certo<Remessa[]>(q.eq("atrasada", true).order("prazo").order("id").limit(LIMITE));
   if (filtro === "encerradas") return certo<Remessa[]>(q.eq("status", "encerrada").order("encerrada_em", { ascending: false }).limit(LIMITE));
   return certo<Remessa[]>(q.order("criado_em", { ascending: false }).limit(LIMITE));
 }
 
-export async function todasRemessas() {
-  const tudo: Remessa[] = [];
-  for (let inicio = 0; ; inicio += PAGINA) {
-    const parte = await certo<Remessa[]>(supabase.from("remessas_resumo").select().order("criado_em").order("id").range(inicio, inicio + PAGINA - 1));
-    tudo.push(...parte);
-    if (parte.length < PAGINA) return tudo;
-  }
-}
+export const todasRemessas = (empresa: string) => todas<Remessa>(() => resumos(empresa).order("criado_em").order("id"));
 
-export async function detalhe(id: string) {
-  const [remessa, retornos, eventos] = await Promise.all([
-    certo<Remessa | null>(supabase.from("remessas_resumo").select().eq("id", id).maybeSingle()),
-    certo<Retorno[]>(supabase.from("retornos").select("id,boas,defeito,estornado_em,criado_em").eq("remessa_id", id).order("criado_em", { ascending: false })),
-    certo<Evento[]>(supabase.from("eventos").select("id,tipo,dados,criado_em").eq("remessa_id", id).order("id", { ascending: false })),
-  ]);
-  return { remessa, retornos, eventos };
-}
+export const detalhe = (id: string) =>
+  certo<(Remessa & { retornos: Retorno[]; eventos: Evento[] }) | null>(
+    supabase
+      .from("remessas_resumo")
+      .select("*,retornos(id,boas,defeito,estornado_em,criado_em),eventos(id,tipo,dados,criado_em)")
+      .eq("id", id)
+      .order("criado_em", { referencedTable: "retornos", ascending: false })
+      .order("id", { referencedTable: "eventos", ascending: false })
+      .maybeSingle(),
+  );
 
-export async function acertos() {
-  const [prontas, feitos] = await Promise.all([
-    certo<Remessa[]>(supabase.from("remessas_resumo").select().eq("status", "encerrada").is("acerto_id", null).order("faccao").order("id")),
-    certo<Acerto[]>(supabase.from("acertos").select("id,faccao_id,total_centavos,pago_em").order("criado_em", { ascending: false }).limit(50)),
+export async function acertos(empresa: string) {
+  const gerados = () =>
+    supabase
+      .from("acertos")
+      .select("id,total_centavos,pago_em,faccao:faccoes!acertos_empresa_id_faccao_id_fkey(nome),itens:remessas_resumo(*)")
+      .eq("empresa_id", empresa)
+      .order("criado_em", { ascending: false })
+      .order("id");
+  const [prontas, aPagar, pagos] = await Promise.all([
+    todas<Remessa>(() => resumos(empresa).eq("status", "encerrada").is("acerto_id", null).order("faccao").order("id")),
+    todas<Acerto>(() => gerados().is("pago_em", null)),
+    certo<Acerto[]>(gerados().not("pago_em", "is", null).limit(PAGOS)),
   ]);
-  const itens = feitos.length ? await certo<Remessa[]>(supabase.from("remessas_resumo").select().in("acerto_id", feitos.map((a) => a.id)).order("id")) : [];
-  return { prontas, feitos: feitos.map((a) => ({ ...a, itens: itens.filter((r) => r.acerto_id === a.id) })) };
+  return { prontas, feitos: [...aPagar, ...pagos], cortou: pagos.length === PAGOS };
 }
 
 const rpc = <T = void>(nome: string, corpo: object) => certo<T>(supabase.rpc(nome, corpo));
 export const criarEmpresa = (nome: string) => rpc<string>("criar_empresa", { p_nome: nome });
-export const criarFaccao = (empresa_id: string, nome: string, contato: string) =>
-  certo<null>(supabase.from("faccoes").insert({ empresa_id, nome, contato: contato || null }));
+export const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
+  rpc<string>("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
 export const mudarFaccao = (id: string, ativa: boolean) => certo<null>(supabase.from("faccoes").update({ ativa }).eq("id", id));
-export const criarLote = (empresa_id: string, modelo: string, quantidade: number) => certo<null>(supabase.from("lotes").insert({ empresa_id, modelo, quantidade }));
+export const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
+  rpc<string>("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
 export const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
   rpc<string>("criar_remessa", {
     p_faccao_id: d.faccao || null, p_lote_id: d.lote || null, p_quantidade: d.quantidade, p_preco_centavos: d.preco, p_prazo: d.prazo || null, p_chave: d.chave,
@@ -86,8 +122,8 @@ export const cancelarRemessa = (id: string) => rpc("cancelar_remessa", { p_remes
 export const registrarRetorno = (id: string, boas: number, defeito: number, chave: string) =>
   rpc<string>("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
 export const estornarRetorno = (id: string) => rpc("estornar_retorno", { p_retorno_id: id });
-export const encerrarRemessa = (id: string) => rpc("encerrar_remessa", { p_remessa_id: id });
-export const gerarAcerto = (faccao: string) => rpc<string>("gerar_acerto", { p_faccao_id: faccao });
+export const encerrarRemessa = (r: Remessa) => rpc("encerrar_remessa", { p_remessa_id: r.id, p_boas: r.boas, p_pendentes: r.pendentes });
+export const gerarAcerto = (faccao: string, total: number) => rpc<string>("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
 export const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
 
 const ERROS_LOGIN: Record<string, string> = {
@@ -95,6 +131,7 @@ const ERROS_LOGIN: Record<string, string> = {
   email_not_confirmed: "Confirme seu e-mail pelo link que enviamos.",
   user_already_exists: "Este e-mail já tem conta. Toque em Entrar.",
   email_exists: "Este e-mail já tem conta. Toque em Entrar.",
+  same_password: "Use uma senha diferente da atual.",
   weak_password: "Use uma senha com pelo menos 8 caracteres.",
   email_address_invalid: "Confira o e-mail digitado.",
   validation_failed: "Confira o e-mail digitado.",
@@ -103,14 +140,17 @@ const ERROS_LOGIN: Record<string, string> = {
   signup_disabled: "Novas contas estão fechadas no momento.",
 };
 const erroLogin = (e: { code?: string | undefined; name: string }) =>
-  new ErroCampo(ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? "Sem conexão. Tente de novo." : "Não deu para entrar. Tente de novo."));
+  new ErroCampo(ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
 
 export async function entrar(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw erroLogin(error);
 }
+function exigirSenha(senha: string) {
+  if (senha.length < 8) throw new ErroCampo("Use uma senha com pelo menos 8 caracteres.", "senha");
+}
 export async function criarConta(email: string, password: string) {
-  if (password.length < 8) throw new ErroCampo("Use uma senha com pelo menos 8 caracteres.", "senha");
+  exigirSenha(password);
   const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
   if (error) throw erroLogin(error);
   return data.session !== null;
@@ -120,6 +160,11 @@ export async function sair() {
   location.hash = "";
 }
 export async function enviarLink(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin } });
-  if (error && error.code !== "otp_disabled") throw erroLogin(error);
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+  if (error) throw erroLogin(error);
+}
+export async function trocarSenha(password: string) {
+  exigirSenha(password);
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw erroLogin(error);
 }

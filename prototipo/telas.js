@@ -9,11 +9,12 @@
   let filtro = "abertas";
   let aberto = null;
   let relogioAviso;
-  let fechadoEm = -Infinity;
+  let ultimo = { em: -Infinity, x: 0, y: 0, alvo: null };
 
   const ler = () => {
     try {
-      return JSON.parse(localStorage.getItem(CHAVE));
+      const guardado = JSON.parse(localStorage.getItem(CHAVE));
+      return R.confere(guardado) ? guardado : null;
     } catch {
       return null;
     }
@@ -21,8 +22,9 @@
   const guardar = () => {
     try {
       localStorage.setItem(CHAVE, JSON.stringify(estado));
+      return true;
     } catch {
-      return;
+      return false;
     }
   };
 
@@ -30,8 +32,9 @@
   const lote = (id) => estado.lotes.find((l) => l.id === id);
   const remessa = (id) => estado.remessas.find((r) => r.id === id);
   const dataCurta = (d) => d.split("-").reverse().slice(0, d.slice(0, 4) === R.hoje().slice(0, 4) ? 2 : 3).join("/");
+  const n = (v) => v.toLocaleString("pt-BR");
   const quando = (iso) =>
-    new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", ...(iso.slice(0, 4) !== R.hoje().slice(0, 4) && { year: "numeric" }) });
 
   function prazo(r) {
     if (r.status === "encerrada") return "Encerrada";
@@ -44,24 +47,25 @@
   const seloPrazo = (r) => `<span class="prazo ${R.atrasada(r, R.hoje()) ? "atrasada" : ""}">${prazo(r)}</span>`;
 
   const barra = (s) =>
-    `<div class="pecas" aria-hidden="true">${["boas", "defeito", "pendentes", "faltantes"]
+    `<span class="pecas" aria-hidden="true">${["boas", "defeito", "pendentes", "faltantes"]
       .filter((k) => s[k])
       .map((k) => `<span class="${k}" style="flex-grow:${s[k]}"></span>`)
-      .join("")}</div>`;
+      .join("")}</span>`;
 
   function situacao(r, s) {
     if (r.status === "cancelada") return "As peças voltaram ao saldo do lote";
-    if (r.status === "encerrada") return `${s.boas} boas, ${s.defeito} com defeito, ${s.faltantes} faltantes`;
+    if (r.status === "encerrada") return `${n(s.boas)} boas, ${n(s.defeito)} com defeito, ${n(s.faltantes)} faltantes`;
     if (s.boas + s.defeito === 0) return `${R.pecas(r.quantidade)}, nada voltou ainda`;
-    return `Faltam ${s.pendentes.toLocaleString("pt-BR")} de ${R.pecas(r.quantidade)}`;
+    if (!s.pendentes) return "Tudo voltou, só falta encerrar";
+    return `${s.pendentes === 1 ? "Falta" : "Faltam"} ${n(s.pendentes)} de ${R.pecas(r.quantidade)}`;
   }
 
   function cartao(r) {
     const s = R.resumo(estado, r.id);
     return `<li><a class="remessa" href="#remessa-${r.id}">
-      <span class="linha"><strong>${esc(faccao(r.faccaoId).nome)}</strong>${seloPrazo(r)}</span>
-      <span class="suave">${esc(lote(r.loteId).modelo)}. ${situacao(r, s)}</span>
-      ${r.status === "cancelada" ? "" : barra(s)}
+      <span class="quem"><strong class="nome">${esc(faccao(r.faccaoId).nome)}</strong><span class="suave">${esc(lote(r.loteId).modelo)}</span></span>
+      ${seloPrazo(r)}
+      <span class="andamento">${r.status === "cancelada" ? "" : barra(s)}<span>${situacao(r, s)}</span></span>
     </a></li>`;
   }
 
@@ -77,6 +81,19 @@
     return "";
   }
 
+  const botaoNova = `<button type="button" class="principal largo nova" data-acao="nova-remessa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova remessa</button>`;
+
+  function geral(lista) {
+    if (!lista.length) return "";
+    const s = { boas: 0, defeito: 0, pendentes: 0 };
+    for (const r of lista) {
+      const x = R.resumo(estado, r.id);
+      for (const k of Object.keys(s)) s[k] += x[k];
+    }
+    return `<div class="geral">${barra(s)}<p class="legenda"><span class="boas">${n(s.boas)} já voltaram boas</span>
+      <span class="defeito">${n(s.defeito)} com defeito</span><span class="pendentes">${n(s.pendentes)} com as facções</span></p></div>`;
+  }
+
   const cabeca = (titulo, extra = "") => `<div class="faixa"><div class="largura bloco"><h1>${titulo}</h1>${extra}</div></div>`;
 
   function telaInicio() {
@@ -84,15 +101,15 @@
     const passo = proximoPasso();
     const lista = abertas();
     return `<div class="faixa"><div class="largura">
-      <h1 hidden>Início</h1>
+      <h1 class="oculto">Início</h1>
       <dl class="numeros">
         <div class="destaque"><dt>${p.pecasNaRua === 1 ? "peça na rua" : "peças na rua"}</dt><dd>${p.pecasNaRua.toLocaleString("pt-BR")}</dd></div>
-        <div><dt>${p.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>${p.atrasadas}</dd></div>
+        <div class="${p.atrasadas ? "alerta" : ""}"><dt>${p.atrasadas === 1 ? "remessa atrasada" : "remessas atrasadas"}</dt><dd>${p.atrasadas}</dd></div>
         <div><dt>a pagar</dt><dd>${R.reais(p.aPagarCentavos)}</dd></div>
-      </dl></div></div>
+      </dl>${geral(lista)}</div></div>
       <div class="largura conteudo">
-        ${passo || `<button type="button" class="principal largo" data-acao="nova-remessa">Nova remessa</button>
-        <section class="bloco"><h2>Com as facções agora</h2>
+        ${passo || botaoNova}
+        ${passo && !lista.length ? "" : `<section class="bloco"><h2>Com as facções agora</h2>
         ${lista.length ? `<ul class="lista">${lista.map(cartao).join("")}</ul>` : vazio("Nenhuma peça na rua. Crie uma remessa quando enviar o próximo corte.")}</section>`}
       </div>`;
   }
@@ -107,7 +124,7 @@
   function telaRemessas() {
     const lista = ordenar(estado.remessas.filter(FILTROS[filtro][1]));
     return `${cabeca("Remessas")}<div class="largura conteudo">
-      ${proximoPasso() || `<button type="button" class="principal largo" data-acao="nova-remessa">Nova remessa</button>`}
+      ${proximoPasso() || botaoNova}
       <section class="bloco">
         <div class="acoes filtros" role="group" aria-label="Filtrar por situação">${Object.entries(FILTROS)
           .map(([k, [nome]]) => `<button type="button" data-acao="filtro" data-id="${k}" aria-pressed="${k === filtro}">${nome}</button>`)
@@ -125,36 +142,36 @@
     const eventos = estado.eventos.filter((x) => x.remessaId === id).reverse();
     const contagem = ["boas", "defeito", ab ? "pendentes" : "faltantes"];
     const nomes = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
-    return `${cabeca(esc(faccao(r.faccaoId).nome), `<p>${esc(lote(r.loteId).modelo)}. ${R.pecas(r.quantidade)} a ${R.reais(r.precoCentavos)}</p><p><strong>${prazo(r)}</strong>${ab ? `, ${dataCurta(r.prazo)}` : ""}</p>`)}
-      <div class="largura conteudo">
-      ${r.status === "cancelada" ? `<p>${situacao(r, s)}.</p>` : `<section class="bloco grande" aria-label="Contagem de peças">
+    return `${cabeca(esc(faccao(r.faccaoId).nome), `<p>${esc(lote(r.loteId).modelo)}. ${R.pecas(r.quantidade)} a ${R.reais(r.precoCentavos)}</p><p>${seloPrazo(r)}${ab ? `<span class="suave">${dataCurta(r.prazo)}</span>` : ""}</p>`)}
+      <div class="largura conteudo colunas larga"><div class="pilha">
+      ${r.status === "cancelada" ? `<p>${situacao(r, s)}.</p>` : `<section class="bloco painel grande" aria-label="Contagem de peças">
         ${barra(s)}
         <dl class="contagem">${contagem.map((k) => `<div class="${k}"><dt>${nomes[k]}</dt><dd>${s[k].toLocaleString("pt-BR")}</dd></div>`).join("")}</dl>
-        <p>${ab ? "Valor das boas até agora" : "Valor desta remessa"}: <span class="valor">${R.reais(s.valorCentavos)}</span></p>
+        <p class="soma">${ab ? "Valor das boas até agora" : "Valor desta remessa"}: <span class="valor">${R.reais(s.valorCentavos)}</span></p>
       </section>`}
-      ${ab ? `<div class="acoes">
+      ${ab ? `<div class="acoes decisao">
         ${s.pendentes ? `<button type="button" class="principal" data-acao="retorno" data-id="${id}">Registrar retorno</button>` : ""}
         <button type="button" class="${s.pendentes ? "" : "principal"}" data-acao="encerrar" data-id="${id}">Encerrar remessa</button>
       </div>` : ""}
       <section class="bloco"><h2>O que voltou</h2>
         ${retornos.length ? `<ul class="lista">${retornos
-          .map((x) => `<li class="linha"><span class="${x.estornadoEm ? "riscado suave" : ""}">${x.boas} boas, ${x.defeito} com defeito<br><span class="suave">${quando(x.em)}</span></span>${
+          .map((x) => `<li class="linha"><span class="${x.estornadoEm ? "riscado suave" : ""}">${n(x.boas)} boas, ${n(x.defeito)} com defeito<br><span class="suave">${quando(x.em)}</span></span>${
             x.estornadoEm ? `<span class="suave">Estornado</span>` : ab ? `<button type="button" data-acao="estornar" data-id="${x.id}">Estornar</button>` : `<span></span>`
           }</li>`)
           .join("")}</ul>` : `<p class="suave">Nada voltou${ab ? " ainda" : ""}.</p>`}
-      </section>
+      </section></div><div class="pilha">
       ${ab ? `<section class="bloco"><h2>Algo está errado?</h2><div class="acoes">
         <button type="button" data-acao="corrigir" data-id="${id}">Corrigir quantidade enviada</button>
         <button type="button" class="perigo" data-acao="cancelar" data-id="${id}">Cancelar remessa</button></div></section>` : ""}
       <section class="bloco"><h2>Histórico</h2><ul class="lista">${eventos
         .map((x) => `<li>${esc(x.texto)}<br><span class="suave">${quando(x.em)}</span></li>`)
-        .join("")}</ul></section></div>`;
+        .join("")}</ul></section></div></div>`;
   }
 
   function telaAcertos() {
     const prontos = estado.faccoes.map((f) => [f, R.semAcerto(estado, f.id)]).filter(([, l]) => l.length);
     const feitos = [...estado.acertos].reverse();
-    return `${cabeca("Acertos")}<div class="largura conteudo">
+    return `${cabeca("Acertos")}<div class="largura conteudo colunas">
       <section class="bloco"><h2>Prontas para acertar</h2>
       ${prontos.length ? `<ul class="lista">${prontos
         .map(([f, l]) => {
@@ -166,21 +183,21 @@
       <section class="bloco"><h2>Acertos gerados</h2>
       ${feitos.length ? `<ul class="lista">${feitos
         .map((a) => `<li class="bloco"><div class="linha"><h3>${esc(faccao(a.faccaoId).nome)}</h3><span class="valor total">${R.reais(a.totalCentavos)}</span></div>
-          <p>${a.pagoEm ? `Pago em ${dataCurta(a.pagoEm)}` : "Falta pagar"}</p>${itens(estado.remessas.filter((r) => r.acertoId === a.id))}
+          <p class="selo ${a.pagoEm ? "pago" : ""}">${a.pagoEm ? `Pago em ${dataCurta(a.pagoEm)}` : "Falta pagar"}</p>${itens(estado.remessas.filter((r) => r.acertoId === a.id))}
           <div class="acoes">${a.pagoEm ? `<button type="button" data-acao="desfazer" data-id="${a.id}">Desfazer pagamento</button>` : `<button type="button" class="principal" data-acao="pagar" data-id="${a.id}">Marcar como pago</button>`}
           <button type="button" data-acao="copiar" data-id="${a.id}">Copiar resumo</button></div></li>`)
         .join("")}</ul>` : `<p class="suave">Nenhum acerto gerado ainda.</p>`}</section></div>`;
   }
   const itens = (lista) =>
-    `<ul>${lista
+    `<ul class="itens">${lista
       .map((r) => {
         const s = R.resumo(estado, r.id);
-        return `<li><a href="#remessa-${r.id}">${esc(lote(r.loteId).modelo)}</a>: ${s.boas} boas a ${R.reais(r.precoCentavos)} = ${R.reais(s.valorCentavos)}</li>`;
+        return `<li><a href="#remessa-${r.id}">${esc(lote(r.loteId).modelo)}</a><span>${s.boas.toLocaleString("pt-BR")} boas a ${R.reais(r.precoCentavos)}</span><strong>${R.reais(s.valorCentavos)}</strong></li>`;
       })
       .join("")}</ul>`;
 
   function telaCadastros() {
-    return `${cabeca("Cadastros")}<div class="largura conteudo">
+    return `${cabeca("Cadastros")}<div class="largura conteudo colunas">
       <section class="bloco"><div class="linha"><h2>Facções</h2><button type="button" data-acao="nova-faccao">Adicionar facção</button></div>
       ${estado.faccoes.length ? `<ul class="lista">${estado.faccoes
         .map((f) => `<li class="linha"><div><h3>${esc(f.nome)}</h3><p class="suave">${f.ativa ? esc(f.contato || "Sem contato") : "Desativada, não recebe remessa nova"}</p></div>
@@ -196,7 +213,7 @@
   function mostrar(focar) {
     const rota = location.hash.slice(1) || "inicio";
     const detalhe = /^remessa-(\d+)$/.exec(rota);
-    const atual = detalhe ? "remessas" : TELAS[rota] ? rota : "inicio";
+    const atual = detalhe ? "remessas" : Object.hasOwn(TELAS, rota) ? rota : "inicio";
     $("tela").innerHTML = detalhe ? telaDetalhe(Number(detalhe[1])) : TELAS[atual]();
     for (const a of document.querySelectorAll("nav a")) {
       if (a.hash === `#${atual}`) a.setAttribute("aria-current", "page");
@@ -216,9 +233,9 @@
 
   function aplicar(novo, texto) {
     estado = novo;
-    guardar();
+    const guardou = guardar();
     mostrar();
-    if (texto) avisar(texto);
+    avisar(guardou ? texto : `${texto}. Este navegador não guarda os dados: ao fechar a página, eles se perdem.`);
   }
 
   const campo = (id, rotulo, atributos = "", ajuda = "") =>
@@ -250,7 +267,7 @@
         titulo: "Nova remessa",
         corpo:
           escolha("faccaoId", "Facção", estado.faccoes.filter((f) => f.ativa).map((f) => [f.id, f.nome])) +
-          escolha("loteId", "Lote", lotes.map(([l, s]) => [l.id, `${l.modelo} (${s} para enviar)`])) +
+          escolha("loteId", "Lote", lotes.map(([l, s]) => [l.id, `${l.modelo} (${n(s)} para enviar)`])) +
           `<div class="par">${campo("quantidade", "Peças", inteiro)}${campo("preco", "Preço por peça", 'inputmode="decimal" class="contar" placeholder="2,50"')}</div>` +
           campo("prazo", "Data de entrega", 'type="date"') +
           `<p id="previa" class="suave" aria-live="polite"></p>`,
@@ -289,7 +306,7 @@
     },
     cancelar: (id) => ({
       titulo: "Cancelar remessa",
-      corpo: `<p>As ${R.pecas(remessa(id).quantidade)} voltam ao saldo do lote.</p>`,
+      corpo: `<p>${remessa(id).quantidade === 1 ? "A peça volta" : `As ${R.pecas(remessa(id).quantidade)} voltam`} ao saldo do lote.</p>`,
       botao: "Cancelar remessa",
       perigo: true,
       enviar: () => aplicar(R.cancelarRemessa(estado, id), "Remessa cancelada"),
@@ -298,7 +315,7 @@
       const x = estado.retornos.find((r) => r.id === id);
       return {
         titulo: "Estornar retorno",
-        corpo: `<p>${x.boas} boas e ${x.defeito} com defeito voltam a ficar pendentes. O registro continua no histórico.</p>`,
+        corpo: `<p>${n(x.boas)} boas e ${n(x.defeito)} com defeito voltam a ficar pendentes. O registro continua no histórico.</p>`,
         botao: "Estornar",
         perigo: true,
         enviar: () => aplicar(R.estornarRetorno(estado, id), "Retorno estornado"),
@@ -332,6 +349,7 @@
       <div class="acoes"><button class="${f.perigo ? "perigo" : "principal"}">${f.botao}</button><button type="button" data-acao="fechar">Voltar</button></div></form>`;
     if (!$("dialogo").open) $("dialogo").showModal();
     for (const [k, v] of Object.entries(valores ?? {})) if ($(k)) $(k).value = v;
+    if (!$("formulario").querySelector("input, select")) $("formulario").querySelector('[data-acao="fechar"]').focus();
     previa();
   }
 
@@ -340,10 +358,12 @@
   function previa() {
     if (!$("previa")) return;
     try {
-      const n = R.lerInteiro($("quantidade").value, "", { minimo: 1 });
-      $("previa").textContent = `Se todas voltarem boas: ${R.reais(n * R.lerPreco($("preco").value))}`;
-    } catch {
-      $("previa").textContent = "";
+      const quantas = R.lerInteiro($("quantidade").value, "", { minimo: 1 });
+      const passou = $("prazo").value && R.diasAte($("prazo").value, R.hoje()) < 0 ? "Esta data já passou: a remessa vai aparecer como atrasada. " : "";
+      $("previa").textContent = passou;
+      $("previa").textContent = `${passou}Se todas voltarem boas: ${R.reais(quantas * R.lerPreco($("preco").value))}`;
+    } catch (erro) {
+      if (!(erro instanceof R.ErroRegra)) throw erro;
     }
   }
 
@@ -374,7 +394,6 @@
     const { tipo, id, chave } = aberto;
     try {
       FORMULARIOS[tipo](id).enviar(valoresDoFormulario(), chave);
-      fechadoEm = performance.now();
       $("dialogo").close();
     } catch (erro) {
       if (!(erro instanceof R.ErroRegra)) throw erro;
@@ -388,7 +407,7 @@
       .filter((r) => r.acertoId === id)
       .map((r) => {
         const s = R.resumo(estado, r.id);
-        return `${lote(r.loteId).modelo}: ${s.boas} boas x ${R.reais(r.precoCentavos)} = ${R.reais(s.valorCentavos)} (enviadas ${r.quantidade}, defeito ${s.defeito}, faltantes ${s.faltantes})`;
+        return `${lote(r.loteId).modelo}: ${n(s.boas)} boas x ${R.reais(r.precoCentavos)} = ${R.reais(s.valorCentavos)} (enviadas ${n(r.quantidade)}, defeito ${n(s.defeito)}, faltantes ${n(s.faltantes)})`;
       });
     try {
       await navigator.clipboard.writeText([`Acerto: ${faccao(a.faccaoId).nome}`, ...linhas, `Total: ${R.reais(a.totalCentavos)}`].join("\n").replaceAll("\u00a0", " "));
@@ -413,10 +432,17 @@
     copiar: (id) => copiar(Number(id)),
   };
 
+  const OPOSTAS = { desativar: "ativar", ativar: "desativar", pagar: "desfazer", desfazer: "pagar" };
+
   document.addEventListener(
     "click",
     (ev) => {
-      if (ev.detail < 2 || performance.now() - fechadoEm > 600) return;
+      if (ev.detail === 0) return;
+      const alvo = ev.target.closest("button, a, input, select, label");
+      const antes = ultimo;
+      ultimo = { em: performance.now(), x: ev.clientX, y: ev.clientY, alvo };
+      const repetido = ultimo.em - antes.em < 600 && Math.hypot(ev.clientX - antes.x, ev.clientY - antes.y) < 40;
+      if (!repetido || !antes.alvo || antes.alvo === alvo || antes.alvo.matches("label, select")) return;
       ev.preventDefault();
       ev.stopPropagation();
     },
@@ -426,25 +452,35 @@
     const b = ev.target.closest("[data-acao]");
     if (!b) return;
     const { acao, id } = b.dataset;
-    if (DIRETAS[acao]) DIRETAS[acao](id);
-    else abrir(acao, id && Number(id));
+    if (Object.hasOwn(DIRETAS, acao)) {
+      DIRETAS[acao](id);
+      if (document.activeElement === document.body) (document.querySelector(`[data-acao="${OPOSTAS[acao]}"][data-id="${id}"]`) ?? $("tela")).focus({ preventScroll: true });
+    } else abrir(acao, id && Number(id));
   });
   document.addEventListener("input", (ev) => {
     if (ev.target.hasAttribute("aria-invalid")) limparErros();
-    if (ev.target.id === "quantidade" || ev.target.id === "preco") previa();
+    if (["quantidade", "preco", "prazo"].includes(ev.target.id)) previa();
   });
   $("dialogo").addEventListener("close", () => {
     aberto = null;
+    if (document.activeElement === document.body) $("tela").focus({ preventScroll: true });
   });
   addEventListener("hashchange", () => {
     if ($("dialogo").open) $("dialogo").close();
     mostrar(true);
   });
 
+  addEventListener("storage", (ev) => {
+    if (ev.key !== CHAVE) return;
+    estado = ler() ?? estado;
+    if ($("dialogo").open) $("dialogo").close();
+    mostrar();
+  });
+
   const quente = window.claude?.hot;
   quente?.snapshot?.(() => ({ estado, filtro, aberto, valores: aberto ? valoresDoFormulario() : null }));
   const iniciar = (d) => {
-    estado = d?.estado ?? ler() ?? R.exemplo();
+    estado = (R.confere(d?.estado) ? d.estado : null) ?? ler() ?? R.exemplo();
     filtro = d?.filtro ?? filtro;
     mostrar();
     if (d?.aberto) abrir(d.aberto.tipo, d.aberto.id, d.valores, d.aberto.chave);

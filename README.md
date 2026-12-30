@@ -49,9 +49,22 @@ node testes/app.js
 
 `testes/app.js` precisa do [Playwright](https://playwright.dev/). Os testes do protótipo são `testes/regras.test.js` e `testes/fluxo.js`.
 
-## Falta
+## Falta para publicar
 
-- Publicar o Supabase e o aplicativo
-- Configurar o envio de e-mail para confirmar conta e entrar por link
+- Criar o projeto no Supabase e hospedar o aplicativo
+- Trocar o `site_url` pelo endereço real e configurar o envio de e-mail
+- Exigir confirmação de e-mail e ligar o captcha e os limites de tentativa de login
+- Enviar os cabeçalhos de segurança pela hospedagem, com o endereço do Supabase no lugar de `SUPABASE_URL`:
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self' SUPABASE_URL; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+Strict-Transport-Security: max-age=31536000
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+```
+
+## Falta no produto
+
 - Abrir sem internet
 - Convidar operador pela tela
+- Pedir a exclusão da conta pela tela

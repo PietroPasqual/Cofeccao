@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
-import { Carregando, Sessao } from "./base";
+import { SEM_CONEXAO } from "./erros";
+import { hoje } from "./formato";
+import { Carregando, Icone, Marca, Sessao } from "./base";
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
 import { Detalhe } from "./telas/Detalhe";
-import { CriarEmpresa, Entrar } from "./telas/Entrar";
+import { CriarEmpresa, Entrar, NovaSenha } from "./telas/Entrar";
 import { Inicio, Remessas } from "./telas/Remessas";
 
 const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acertos"], ["cadastros", "Cadastros"]] as const;
@@ -19,14 +21,28 @@ function useRota() {
   return rota;
 }
 
+const VEIO_DE_LINK = /[?&#](error_code|code)=/.test(location.href);
+
 export function App() {
   const [usuario, setUsuario] = useState<string | null | undefined>(undefined);
+  const [presa, setPresa] = useState(false);
+  const [linkRuim, setLinkRuim] = useState(false);
+  const [trocandoSenha, setTrocandoSenha] = useState(false);
   useEffect(() => {
-    const { data } = api.supabase.auth.onAuthStateChange((_, sessao) => setUsuario(sessao?.user.id ?? null));
+    const { data } = api.supabase.auth.onAuthStateChange((evento, sessao) => {
+      if (evento === "PASSWORD_RECOVERY") setTrocandoSenha(true);
+      if (evento === "INITIAL_SESSION" && VEIO_DE_LINK) {
+        setLinkRuim(!sessao);
+        history.replaceState(null, "", location.pathname);
+      } else if (sessao) setLinkRuim(false);
+      setPresa(!sessao && evento === "INITIAL_SESSION" && api.temSessaoGuardada());
+      setUsuario(sessao?.user.id ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
-  if (usuario === undefined) return null;
-  return usuario ? <Conta key={usuario} usuario={usuario} /> : <Entrar />;
+  if (usuario === undefined || presa) return <main className="largura conteudo"><Carregando erro={presa ? SEM_CONEXAO : undefined} tentar={() => location.reload()} /></main>;
+  if (!usuario) return <Entrar linkRuim={linkRuim} />;
+  return trocandoSenha ? <NovaSenha pronto={() => setTrocandoSenha(false)} /> : <Conta key={usuario} usuario={usuario} />;
 }
 
 function Conta({ usuario }: { usuario: string }) {
@@ -37,7 +53,7 @@ function Conta({ usuario }: { usuario: string }) {
     api.membro(usuario).then(setMembro, (e: Error) => setErro(e.message));
   }, [usuario]);
   useEffect(buscar, [buscar]);
-  if (membro === undefined) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
+  if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
   return membro ? <Painel membro={membro} /> : <CriarEmpresa pronto={buscar} />;
 }
 
@@ -45,6 +61,7 @@ function Painel({ membro }: { membro: api.Membro }) {
   const rota = useRota();
   const [versao, setVersao] = useState(0);
   const [aviso, setAviso] = useState("");
+  const [velhos, setVelhos] = useState<string[]>([]);
   const relogio = useRef(0);
   const principal = useRef<HTMLElement>(null);
   const primeira = useRef(true);
@@ -56,6 +73,7 @@ function Painel({ membro }: { membro: api.Membro }) {
     };
     return {
       avisar,
+      marcar: (chave: string, velho: boolean) => setVelhos((v) => (v.includes(chave) === velho ? v : velho ? [...v, chave] : v.filter((c) => c !== chave))),
       mudou: (texto?: string) => {
         setVersao((n) => n + 1);
         if (texto) avisar(texto);
@@ -64,8 +82,19 @@ function Painel({ membro }: { membro: api.Membro }) {
   }, []);
   useEffect(() => {
     const voltar = () => document.visibilityState === "visible" && setVersao((n) => n + 1);
+    let dia = hoje();
+    const virada = setInterval(() => {
+      if (hoje() === dia) return;
+      dia = hoje();
+      setVersao((n) => n + 1);
+    }, 60_000);
     document.addEventListener("visibilitychange", voltar);
-    return () => document.removeEventListener("visibilitychange", voltar);
+    addEventListener("online", voltar);
+    return () => {
+      clearInterval(virada);
+      document.removeEventListener("visibilitychange", voltar);
+      removeEventListener("online", voltar);
+    };
   }, []);
   useEffect(() => {
     if (primeira.current) {
@@ -77,20 +106,26 @@ function Painel({ membro }: { membro: api.Membro }) {
   }, [rota]);
 
   const id = /^remessa\/([0-9a-f-]{36})$/.exec(rota)?.[1];
-  const atual = id ? "remessas" : (MENU.find(([r]) => r === rota)?.[0] ?? "inicio");
+  const atual = id ? "remessas" : (MENU.find(([r]) => r === rota.split("/")[0])?.[0] ?? "inicio");
   return (
     <Sessao value={{ membro, versao, ...sessao }}>
       <header className="topo">
         <div className="largura">
-          <a className="marca" href="#inicio">Remessa</a>
-          <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}>{nome}</a>)}</nav>
+          <a className="marca" href="#inicio"><Marca />Remessa</a>
+          <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>
         </div>
       </header>
       <main ref={principal} tabIndex={-1}>
+        {velhos.length > 0 && (
+          <div className="largura atraso" role="alert">
+            <p><Icone nome="alerta" />Não deu para atualizar. Os números podem estar antigos.</p>
+            <button type="button" onClick={() => sessao.mudou()}>Atualizar</button>
+          </div>
+        )}
         {id ? <Detalhe key={id} id={id} /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
       </main>
       <footer className="rodape largura"><button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button></footer>
-      <div role="status" aria-live="polite">{aviso && <div className="aviso">{aviso}</div>}</div>
+      <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>
   );
 }

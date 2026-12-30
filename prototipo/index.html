@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12304d">
 <title>Remessa: protótipo da confecção</title>
-<meta name="claude:search" content="Protótipo clicável do Remessa, um controle de remessas para confecções que enviam peças a facções de costura. A pessoa cria remessas, registra o que voltou, encerra e gera o acerto. Tela de celular com faixa azul, barra de peças e dados fictícios.">
+<meta name="claude:search" content="Protótipo clicável do Remessa, um controle de remessas para confecções que enviam peças a facções de costura. A pessoa cria remessas, registra o que voltou, encerra e gera o acerto. Barra de peças em forma de costura e dados fictícios.">
+<link rel="stylesheet" href="fonte.css">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<div id="raiz">
 <header class="topo">
   <div class="largura">
-    <a class="marca" href="#inicio">Remessa</a>
+    <a class="marca" href="#inicio"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M0 6h32M0 18h12M15 18h7M25 18h7"/></svg>Remessa</a>
     <nav aria-label="Principal">
-      <a href="#inicio">Início</a>
-      <a href="#remessas">Remessas</a>
-      <a href="#acertos">Acertos</a>
-      <a href="#cadastros">Cadastros</a>
+      <a href="#inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</a>
+      <a href="#remessas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg>Remessas</a>
+      <a href="#acertos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Acertos</a>
+      <a href="#cadastros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01"/></svg>Cadastros</a>
     </nav>
   </div>
 </header>
@@ -27,8 +30,9 @@
     <button type="button" class="texto" data-acao="zerar">Começar do zero</button>
   </p>
 </footer>
+</div>
 <dialog id="dialogo" aria-labelledby="dialogo-titulo"></dialog>
-<div id="aviso" role="status" aria-live="polite"></div>
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 <script src="regras.js"></script>
 <script src="telas.js"></script>
 </body>

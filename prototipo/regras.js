@@ -12,6 +12,28 @@ globalThis.Regras = (() => {
 
   const vazio = () => ({ seq: 0, faccoes: [], lotes: [], remessas: [], retornos: [], acertos: [], eventos: [] });
 
+  const inteiro = (v) => Number.isInteger(v) && v >= 0;
+  const FORMATO = {
+    faccoes: (x) => typeof x.nome === "string",
+    lotes: (x) => typeof x.modelo === "string" && inteiro(x.quantidade),
+    remessas: (x) => [x.faccaoId, x.loteId, x.quantidade, x.precoCentavos].every(inteiro) && dataValida(x.prazo) && ["aberta", "encerrada", "cancelada"].includes(x.status),
+    retornos: (x) => [x.remessaId, x.boas, x.defeito].every(inteiro) && !Number.isNaN(Date.parse(x.em)),
+    acertos: (x) => [x.faccaoId, x.totalCentavos].every(inteiro) && (x.pagoEm === null || dataValida(x.pagoEm)),
+    eventos: (x) => inteiro(x.remessaId) && !Number.isNaN(Date.parse(x.em)),
+  };
+  function confere(estado) {
+    if (!estado || !inteiro(estado.seq)) return false;
+    if (!Object.entries(FORMATO).every(([k, vale]) => Array.isArray(estado[k]) && estado[k].every((x) => x && inteiro(x.id) && vale(x)))) return false;
+    const tem = (lista, id) => lista.some((x) => x.id === id);
+    return (
+      estado.remessas.every((r) => tem(estado.faccoes, r.faccaoId) && tem(estado.lotes, r.loteId)) &&
+      estado.retornos.every((r) => tem(estado.remessas, r.remessaId)) &&
+      estado.acertos.every((a) => tem(estado.faccoes, a.faccaoId))
+    );
+  }
+
+  const temLetra = (texto) => /[\p{L}\p{N}]/u.test(texto);
+
   const pecas = (n) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "peça" : "peças"}`;
 
   const reais = (centavos) =>
@@ -108,7 +130,7 @@ globalThis.Regras = (() => {
 
   function criarFaccao(estado, { nome, contato }) {
     const limpo = String(nome ?? "").trim();
-    if (!limpo) falhar("Digite o nome da facção.", "nome");
+    if (!temLetra(limpo)) falhar("Digite o nome da facção.", "nome");
     if (estado.faccoes.some((f) => f.nome.toLocaleLowerCase("pt-BR") === limpo.toLocaleLowerCase("pt-BR")))
       falhar("Já existe uma facção com esse nome.", "nome");
     return incluir(estado, "faccoes", { nome: limpo, contato: String(contato ?? "").trim(), ativa: true });
@@ -121,7 +143,7 @@ globalThis.Regras = (() => {
 
   function criarLote(estado, { modelo, quantidade }) {
     const limpo = String(modelo ?? "").trim();
-    if (!limpo) falhar("Digite o modelo da peça.", "modelo");
+    if (!temLetra(limpo)) falhar("Digite o modelo da peça.", "modelo");
     return incluir(estado, "lotes", { modelo: limpo, quantidade: lerInteiro(quantidade, "quantidade", { minimo: 1 }) });
   }
 
@@ -136,6 +158,7 @@ globalThis.Regras = (() => {
     if (quantidade > saldo) falhar(`Este lote só tem ${pecas(saldo)} disponíveis.`, "quantidade");
     const precoCentavos = lerPreco(dados.preco, "preco");
     if (!dataValida(dados.prazo ?? "")) falhar("Escolha a data de entrega.", "prazo");
+    if (Math.abs(diasAte(dados.prazo, hoje(agora))) > 730) falhar("Confira o ano da data de entrega.", "prazo");
     const novo = incluir(estado, "remessas", {
       faccaoId: faccao.id,
       loteId: lote.id,
@@ -236,12 +259,12 @@ globalThis.Regras = (() => {
 
   function exemplo(agora = new Date()) {
     const d = hoje(agora);
-    const dia = (n) => new Date(agora.getTime() - n * 86400000);
+    const dia = (n) => new Date(`${somarDias(d, -n)}T${13 + (n % 8)}:${String((n * 17) % 60).padStart(2, "0")}:00Z`);
     let e = vazio();
-    for (const [nome, contato] of [["Ateliê Primavera", "(44) 90000-0001"], ["Costura Boa Vista", "(44) 90000-0002"], ["Oficina Três Irmãs", "(44) 90000-0003"]])
+    for (const [nome, contato] of [["Facção Ponto Cheio", "(44) 90000-0001"], ["Facção Linha Reta", "(44) 90000-0002"], ["Facção Três Agulhas", "(44) 90000-0003"]])
       e = criarFaccao(e, { nome, contato });
     const [f1, f2, f3] = e.faccoes.map((f) => f.id);
-    for (const [modelo, quantidade] of [["Camiseta básica", 500], ["Calça sarja", 320], ["Vestido midi", 180]])
+    for (const [modelo, quantidade] of [["Camiseta básica", 500], ["Calça sarja", 320], ["Vestido midi", 240]])
       e = criarLote(e, { modelo, quantidade });
     const [l1, l2, l3] = e.lotes.map((l) => l.id);
     const remessa = (faccaoId, loteId, quantidade, preco, prazo, haDias) => {
@@ -251,10 +274,19 @@ globalThis.Regras = (() => {
     const retorno = (id, boas, defeito, haDias) => {
       e = registrarRetorno(e, id, { boas, defeito, chave: `ex-${e.seq}` }, dia(haDias));
     };
+    const paga = remessa(f3, l2, 100, "6,80", -14, 30);
+    retorno(paga, 98, 1, 16);
+    e = encerrarRemessa(e, paga, dia(15));
+    e = gerarAcerto(e, f3, dia(12));
+    e = marcarPago(e, e.acertos[0].id, true, dia(10));
     const a = remessa(f1, l1, 200, "2,50", -8, 20);
     retorno(a, 120, 2, 9);
     retorno(a, 60, 3, 7);
     e = encerrarRemessa(e, a, dia(6));
+    e = gerarAcerto(e, f1, dia(5));
+    const semAcertar = remessa(f2, l3, 40, "8,50", -3, 14);
+    retorno(semAcertar, 40, 0, 4);
+    e = encerrarRemessa(e, semAcertar, dia(3));
     const b = remessa(f2, l2, 150, "6,80", -2, 15);
     retorno(b, 90, 4, 3);
     remessa(f3, l3, 80, "9,00", 0, 10);
@@ -265,7 +297,7 @@ globalThis.Regras = (() => {
   }
 
   return {
-    ErroRegra, vazio, exemplo, pecas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
+    ErroRegra, confere, vazio, exemplo, pecas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
     criarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
     encerrarRemessa, semAcerto, gerarAcerto, marcarPago,
   };

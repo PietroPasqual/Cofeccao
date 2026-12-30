@@ -190,3 +190,25 @@ test("operação aleatória nunca quebra saldo nem conta de peças", () => {
     assert.equal(a.totalCentavos, e.remessas.filter((r) => r.acertoId === a.id).reduce((t, r) => t + R.resumo(e, r.id).valorCentavos, 0));
   assert.ok(recusas > 100 && e.acertos.length > 1);
 });
+
+test("o exemplo mostra um acerto pago, um a pagar e uma remessa sem acerto", () => {
+  const e = R.exemplo(AGORA);
+  assert.deepEqual(e.acertos.map((a) => [a.totalCentavos, Boolean(a.pagoEm)]), [[66640, true], [45000, false]]);
+  assert.equal(R.semAcerto(e, e.faccoes[1].id).length, 1);
+  assert.equal(R.painel(e, R.hoje(AGORA)).aPagarCentavos, 79000);
+  for (const x of e.eventos) assert.ok(Number(x.em.slice(11, 13)) >= 13 && Number(x.em.slice(11, 13)) <= 20);
+});
+
+test("dados guardados só valem se estiverem inteiros", () => {
+  const e = R.exemplo(AGORA);
+  assert.ok(R.confere(JSON.parse(JSON.stringify(e))));
+  assert.ok(R.confere(R.vazio()));
+  for (const ruim of [null, {}, { ...e, lotes: [] }, { ...e, faccoes: "x" }, { ...e, retornos: [{ ...e.retornos[0], boas: "<b>" }] }, { ...e, remessas: [null] }]) assert.ok(!R.confere(ruim));
+});
+
+test("data com o ano errado e nome invisível são recusados", () => {
+  const e = R.exemplo(AGORA);
+  const dados = { faccaoId: e.faccoes[0].id, loteId: e.lotes[0].id, quantidade: 1, preco: "2,50", chave: "z" };
+  for (const prazo of ["0205-02-05", "2099-01-01"]) assert.throws(() => R.criarRemessa(e, { ...dados, prazo }, AGORA), /Confira o ano/);
+  for (const nome of ["\u200b", "...", "\t"]) assert.throws(() => R.criarFaccao(e, { nome }), /Digite o nome/);
+});

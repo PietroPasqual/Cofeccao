@@ -46,12 +46,16 @@ before(async () => {
   await certo(pedir("servico", "POST", "/rest/v1/membros", { empresa_id: empresa, user_id: op.id, papel: "operador" }));
 });
 
-async function base({ lote = 500, enviada = 200, preco = 250, prazo = "2030-02-05" } = {}) {
-  const [f] = await certo(pedir(a.token, "POST", "/rest/v1/faccoes", { empresa_id: empresa, nome: `Facção ${randomUUID()}` }));
-  const [l] = await certo(pedir(a.token, "POST", "/rest/v1/lotes", { empresa_id: empresa, modelo: "Camiseta", quantidade: lote }));
-  const dados = { p_faccao_id: f.id, p_lote_id: l.id, p_quantidade: enviada, p_preco_centavos: preco, p_prazo: prazo };
+const dia = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const faccao = (token, p_empresa_id, p_nome, p_contato = null, p_chave = randomUUID()) => rpc(token, "criar_faccao", { p_empresa_id, p_nome, p_contato, p_chave });
+const novoLote = (token, p_empresa_id, p_modelo, p_quantidade, p_chave = randomUUID()) => rpc(token, "criar_lote", { p_empresa_id, p_modelo, p_quantidade, p_chave });
+
+async function base({ lote = 500, enviada = 200, preco = 250, prazo = dia(30) } = {}) {
+  const f = await certo(faccao(a.token, empresa, `Facção ${randomUUID()}`));
+  const l = await certo(novoLote(a.token, empresa, "Camiseta", lote));
+  const dados = { p_faccao_id: f, p_lote_id: l, p_quantidade: enviada, p_preco_centavos: preco, p_prazo: prazo };
   const id = await certo(rpc(a.token, "criar_remessa", { ...dados, p_chave: randomUUID() }));
-  return { f: f.id, l: l.id, id, dados };
+  return { f, l, id, dados };
 }
 const voltar = (id, boas, defeito = 0, chave = randomUUID(), token = a.token) =>
   rpc(token, "registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
@@ -179,9 +183,10 @@ test("empresa B não vê nem altera nada da empresa A", async () => {
     ["estornar_retorno", { p_retorno_id: t }],
     ["gerar_acerto", { p_faccao_id: f }],
   ]) await recusa(rpc(b.token, nome, corpo), /não encontrad|Escolha/);
-  const [lb] = await certo(pedir(b.token, "POST", "/rest/v1/lotes", { empresa_id: empresaB, modelo: "Calça", quantidade: 10 }));
-  await recusa(rpc(b.token, "criar_remessa", { ...dados, p_lote_id: lb.id, p_quantidade: 1, p_chave: chave }), /Escolha a facção/);
-  await recusa(pedir(b.token, "POST", "/rest/v1/lotes", { empresa_id: empresa, modelo: "x", quantidade: 1 }));
+  const lb = await certo(novoLote(b.token, empresaB, "Calça", 10));
+  await recusa(rpc(b.token, "criar_remessa", { ...dados, p_lote_id: lb, p_quantidade: 1, p_chave: chave }), /Escolha a facção/);
+  await recusa(novoLote(b.token, empresa, "x", 1), /não encontrada/);
+  await recusa(faccao(b.token, empresa, "x"), /não encontrada/);
   assert.deepEqual((await pedir(b.token, "PATCH", `/rest/v1/faccoes?id=eq.${f}`, { nome: "x" })).dados, []);
   assert.equal(await saldo(l), 300);
 });
@@ -194,6 +199,8 @@ test("não dá para escrever direto nas tabelas protegidas", async () => {
     ["PATCH", `lotes?id=eq.${l}`, { quantidade: 9999 }],
     ["DELETE", `faccoes?id=eq.${f}`],
     ["PATCH", `faccoes?id=eq.${f}`, { empresa_id: empresaB }],
+    ["POST", "lotes", { empresa_id: empresa, modelo: "x", quantidade: 1, chave: randomUUID() }],
+    ["POST", "faccoes", { empresa_id: empresa, nome: "x", chave: randomUUID() }],
     ["POST", "eventos", { empresa_id: empresa, tipo: "x", autor: "sistema" }],
     ["POST", "membros", { empresa_id: empresaB, user_id: a.id, papel: "dono" }],
     ["POST", "acertos", { empresa_id: empresa, faccao_id: f, total_centavos: 0 }],
@@ -210,11 +217,11 @@ test("facção desativada não recebe remessa, e nome repetido é recusado", asy
   const { f, dados } = await base();
   const [x] = await certo(pedir(a.token, "PATCH", `/rest/v1/faccoes?id=eq.${f}`, { ativa: false }));
   await recusa(rpc(a.token, "criar_remessa", { ...dados, p_chave: randomUUID() }), /desativada/);
-  assert.equal((await recusa(pedir(a.token, "POST", "/rest/v1/faccoes", { empresa_id: empresa, nome: x.nome.toUpperCase() }))).code, "23505");
+  assert.equal((await recusa(faccao(a.token, empresa, ` ${x.nome.toUpperCase()} `), /Já existe/)).hint, "nome");
 });
 
 test("só remessa aberta com prazo vencido conta como atrasada", async () => {
-  const { id } = await base({ prazo: "2020-01-01" });
+  const { id } = await base({ prazo: dia(-10) });
   assert.equal((await resumo(id)).atrasada, true);
   await certo(rpc(a.token, "cancelar_remessa", { p_remessa_id: id }));
   assert.equal((await resumo(id)).atrasada, false);
@@ -235,13 +242,56 @@ test("criar empresa duas vezes ao mesmo tempo cria uma só, e excluir apaga tudo
   const c = await conta("c");
   const ids = await Promise.all(Array.from({ length: 5 }, () => certo(rpc(c.token, "criar_empresa", { p_nome: "Confecção C" }))));
   assert.equal(new Set(ids).size, 1);
-  const [f] = await certo(pedir(c.token, "POST", "/rest/v1/faccoes", { empresa_id: ids[0], nome: "F" }));
-  const [l] = await certo(pedir(c.token, "POST", "/rest/v1/lotes", { empresa_id: ids[0], modelo: "M", quantidade: 10 }));
-  const id = await certo(rpc(c.token, "criar_remessa", { p_faccao_id: f.id, p_lote_id: l.id, p_quantidade: 10, p_preco_centavos: 100, p_prazo: "2030-01-01", p_chave: randomUUID() }));
+  const f = await certo(faccao(c.token, ids[0], "F"));
+  const l = await certo(novoLote(c.token, ids[0], "M", 10));
+  const id = await certo(rpc(c.token, "criar_remessa", { p_faccao_id: f, p_lote_id: l, p_quantidade: 10, p_preco_centavos: 100, p_prazo: dia(5), p_chave: randomUUID() }));
   await certo(voltar(id, 5, 0, randomUUID(), c.token));
   await certo(rpc(c.token, "encerrar_remessa", { p_remessa_id: id }));
-  await certo(rpc(c.token, "gerar_acerto", { p_faccao_id: f.id }));
+  await certo(rpc(c.token, "gerar_acerto", { p_faccao_id: f }));
   await certo(rpc("servico", "excluir_empresa", { p_empresa_id: ids[0] }));
   assert.deepEqual(await ler(c.token, "empresas"), []);
   await certo(pedir("servico", "DELETE", `/auth/v1/admin/users/${c.id}`));
+});
+
+test("reenviar com valores diferentes avisa em vez de fingir que salvou", async () => {
+  const { id, dados } = await base();
+  const chave = randomUUID();
+  const f = await certo(faccao(a.token, empresa, `F ${chave}`, null, chave));
+  assert.equal(await certo(faccao(a.token, empresa, `F ${chave}`, null, chave)), f);
+  await recusa(faccao(a.token, empresa, "Outra", null, chave), /já foi salva/);
+  const l = await certo(novoLote(a.token, empresa, "Regata", 500, chave));
+  assert.equal(await certo(novoLote(a.token, empresa, "Regata", 500, chave)), l);
+  await recusa(novoLote(a.token, empresa, "Regata", 600, chave), /500 peças/);
+  await certo(voltar(id, 30, 0, chave));
+  await recusa(voltar(id, 35, 0, chave), /30 boas/);
+  await certo(rpc(a.token, "criar_remessa", { ...dados, p_quantidade: 5, p_chave: chave }));
+  await recusa(rpc(a.token, "criar_remessa", { ...dados, p_quantidade: 5, p_preco_centavos: 999, p_chave: chave }), /já foi salva/);
+});
+
+test("encerrar e acertar recusam números que já mudaram", async () => {
+  const { id, f } = await base();
+  await certo(voltar(id, 100));
+  await recusa(rpc(a.token, "encerrar_remessa", { p_remessa_id: id, p_boas: 0, p_pendentes: 200 }), /mudaram/);
+  await certo(rpc(a.token, "encerrar_remessa", { p_remessa_id: id, p_boas: 100, p_pendentes: 100 }));
+  await recusa(rpc(a.token, "gerar_acerto", { p_faccao_id: f, p_total_centavos: 1 }), /mudou/);
+  await certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f, p_total_centavos: 25000 }));
+});
+
+test("data absurda e nome invisível são recusados", async () => {
+  const { dados } = await base();
+  for (const p_prazo of ["0026-02-05", "12026-02-05", "infinity", "-infinity", dia(800)])
+    assert.equal((await recusa(rpc(a.token, "criar_remessa", { ...dados, p_prazo, p_chave: randomUUID() }), /ano/)).hint, "prazo");
+  for (const nome of ["\t", "\u200b", "\u00a0", null]) await recusa(faccao(a.token, empresa, nome), /Digite o nome/);
+  await recusa(voltar(dados.p_lote_id, 1), /não encontrada/);
+});
+
+test("conta com histórico pode ser apagada, e o histórico fica sem autor", async () => {
+  const d = await conta("d");
+  await certo(pedir("servico", "POST", "/rest/v1/membros", { empresa_id: empresa, user_id: d.id, papel: "operador" }));
+  const { id } = await base();
+  await certo(voltar(id, 7, 0, randomUUID(), d.token));
+  await certo(pedir("servico", "DELETE", `/auth/v1/admin/users/${d.id}`));
+  const [e] = await ler(a.token, `eventos?remessa_id=eq.${id}&tipo=eq.retorno_registrado`);
+  assert.equal(e.criado_por, null);
+  assert.equal((await resumo(id)).boas, 7);
 });

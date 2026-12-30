@@ -30,12 +30,19 @@ export const hoje = () =>
 export const dataCurta = (data: string) =>
   data.split("-").reverse().slice(0, data.slice(0, 4) === hoje().slice(0, 4) ? 2 : 3).join("/");
 export const quando = (iso: string) =>
-  new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", ...(iso.slice(0, 4) !== hoje().slice(0, 4) && { year: "numeric" }) });
+
+export function conferirPrazo(data: string, campo: string) {
+  if (!data) throw new ErroCampo("Escolha a data de entrega.", campo);
+  if (Math.abs(diasAte(data)) > 730) throw new ErroCampo("Confira o ano da data de entrega.", campo);
+}
+
+export const diasAte = (data: string) => Math.round((Date.parse(data) - Date.parse(hoje())) / 86_400_000);
 
 export function prazo(r: { status: string; prazo: string }): string {
   if (r.status === "encerrada") return "Encerrada";
   if (r.status === "cancelada") return "Cancelada";
-  const dias = Math.round((Date.parse(r.prazo) - Date.parse(hoje())) / 86_400_000);
+  const dias = diasAte(r.prazo);
   if (dias < 0) return `${-dias} ${dias === -1 ? "dia" : "dias"} de atraso`;
   if (dias === 0) return "Entrega hoje";
   return dias === 1 ? "Entrega amanhã" : `Entrega em ${dias} dias`;

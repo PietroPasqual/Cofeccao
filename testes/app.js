@@ -4,9 +4,11 @@ const { readFileSync } = require("node:fs");
 const { chromium } = require("playwright");
 
 const ENDERECO = process.env.APP_URL ?? "http://localhost:5173";
+const CORREIO = process.env.CORREIO_URL ?? "http://localhost:54324";
 const CAPTURAS = process.env.CAPTURAS;
 const email = `fluxo-${randomUUID()}@exemplo.test`;
 const senha = "senha-de-teste";
+const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
 (async () => {
   const navegador = await chromium.launch();
@@ -23,7 +25,25 @@ const senha = "senha-de-teste";
     if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/${String(++n).padStart(2, "0")}.png`, fullPage: true });
     console.log(`ok  ${nome}`);
   };
-  const botao = (name) => p.getByRole("button", { name, exact: true });
+  const PAUSA = 650;
+  const botao = (name) => {
+    const alvo = p.getByRole("button", { name, exact: true });
+    const clicar = alvo.click.bind(alvo);
+    alvo.click = async () => {
+      await p.waitForTimeout(PAUSA);
+      await clicar();
+    };
+    return alvo;
+  };
+  const toqueDuplo = async (alvo) => {
+    await p.waitForTimeout(PAUSA);
+    await alvo.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await alvo.boundingBox();
+    for (const espera of [130, 0]) {
+      await p.mouse.click(x + width / 2, y + height / 2);
+      await p.waitForTimeout(espera);
+    }
+  };
   const campo = (nome) => p.getByLabel(nome, { exact: true });
   const ver = (texto) => p.getByText(texto).first().waitFor();
   const menu = (nome) => p.getByRole("navigation").getByRole("link", { name: nome }).click();
@@ -54,18 +74,26 @@ const senha = "senha-de-teste";
       await botao("Salvar lote").click();
       await botao("Nova remessa").waitFor();
     });
+    await passo("toque duplo ao abrir não aciona o que está na janela", async () => {
+      await toqueDuplo(botao("Nova remessa"));
+      await p.waitForTimeout(300);
+      await p.getByRole("dialog").waitFor();
+      assert.equal(await p.locator("dialog .erro").count(), 0);
+    });
     await passo("remessa acima do saldo mostra o erro no campo", async () => {
-      await botao("Nova remessa").click();
       await campo("Peças").fill("501");
       await campo("Preço por peça").fill("2,50");
-      await campo("Data de entrega").fill("2030-02-05");
+      await campo("Data de entrega").fill("0205-02-05");
+      await botao("Criar remessa").click();
+      await ver("Confira o ano da data de entrega.");
+      await campo("Data de entrega").fill(prazo);
       await botao("Criar remessa").click();
       await ver("Este lote só tem 500 peças para enviar.");
       assert.equal(await campo("Peças").getAttribute("aria-invalid"), "true");
     });
     await passo("toque duplo cria uma remessa só", async () => {
       await campo("Peças").fill("200");
-      await botao("Criar remessa").dblclick();
+      await toqueDuplo(botao("Criar remessa"));
       await p.getByRole("heading", { name: "Facção da Ana" }).waitFor();
       await menu("Cadastros");
       await ver("500 peças no lote, 300 para enviar");
@@ -90,6 +118,29 @@ const senha = "senha-de-teste";
       await ver("180 boas, 5 com defeito");
       assert.equal(await p.locator(".contagem .pendentes dd").innerText(), "15");
     });
+    await passo("números que mudaram em outro aparelho não encerram por engano", async () => {
+      const outra = await contexto.newPage();
+      await outra.goto(p.url());
+      await outra.getByRole("button", { name: "Encerrar remessa" }).waitFor();
+      await botao("Encerrar remessa").click();
+      await ver("15 peças ficarão como faltantes.");
+      assert.equal(await p.evaluate(() => document.activeElement.textContent), "Voltar");
+      await outra.getByRole("button", { name: "Registrar retorno" }).click();
+      await outra.getByLabel("Boas", { exact: true }).fill("5");
+      await outra.waitForTimeout(PAUSA);
+      await outra.getByRole("button", { name: "Registrar", exact: true }).click();
+      await outra.getByText("5 boas, 0 com defeito").waitFor();
+      await botao("Encerrar mesmo assim").click();
+      await ver("Os números mudaram");
+      await ver("10 peças ficarão como faltantes.");
+      await botao("Voltar").click();
+      await p.locator(".linha", { hasText: "5 boas, 0 com" }).getByRole("button", { name: "Estornar" }).click();
+      await botao("Voltar").waitFor();
+      await p.waitForTimeout(PAUSA);
+      await p.locator("dialog").getByRole("button", { name: "Estornar" }).click();
+      await p.getByRole("dialog").waitFor({ state: "detached" });
+      await outra.close();
+    });
     await passo("encerrar com faltantes", async () => {
       await botao("Encerrar remessa").click();
       await ver("15 peças ficarão como faltantes.");
@@ -100,7 +151,8 @@ const senha = "senha-de-teste";
     await passo("gerar acerto e marcar como pago", async () => {
       await menu("Acertos");
       await botao("Gerar acerto").click();
-      await botao("Marcar como pago").click();
+      await toqueDuplo(botao("Marcar como pago"));
+      await p.waitForTimeout(700);
       await botao("Desfazer pagamento").waitFor();
       await ver("Pago em");
     });
@@ -108,7 +160,29 @@ const senha = "senha-de-teste";
       await menu("Remessas");
       const [arquivo] = await Promise.all([p.waitForEvent("download"), botao("Baixar planilha").click()]);
       const csv = readFileSync(await arquivo.path(), "utf8");
-      assert.match(csv, /Facção da Ana;Camiseta básica;Encerrada;05\/02\/2030;200;180;5;0;15;2,50;450,00/);
+      assert.ok(csv.includes(`Facção da Ana;Camiseta básica;Encerrada;${prazo.split("-").reverse().join("/")};200;180;5;0;15;"2,50";"450,00";Pago`), csv);
+    });
+    await passo("sem internet, a tela avisa que os números podem estar antigos", async () => {
+      await p.route("**/rest/v1/**", (rota) => rota.abort());
+      await menu("Acertos");
+      await ver("Sem conexão.");
+      await p.unroute("**/rest/v1/**");
+      await botao("Tentar de novo").click();
+      await ver("Pago em");
+      await p.route("**/rest/v1/**", (rota) => rota.abort());
+      await p.evaluate(() => dispatchEvent(new Event("online")));
+      await ver("Não deu para atualizar.");
+      await p.unroute("**/rest/v1/**");
+      await botao("Atualizar").click();
+      await p.locator(".atraso").waitFor({ state: "detached" });
+    });
+    await passo("filtro continua ao voltar da remessa", async () => {
+      await menu("Remessas");
+      await botao("Encerradas").click();
+      await p.locator("a.remessa").click();
+      await ver("Histórico");
+      await p.goBack();
+      assert.equal(await botao("Encerradas").getAttribute("aria-pressed"), "true");
     });
     await passo("sair, errar a senha e entrar de novo", async () => {
       await botao("Sair da conta").click();
@@ -117,6 +191,32 @@ const senha = "senha-de-teste";
       await botao("Entrar").click();
       await ver("E-mail ou senha não conferem.");
       await campo("Senha").fill(senha);
+      await botao("Entrar").click();
+      await ver("Nenhuma peça na rua.");
+    });
+    await passo("esqueci a senha: o link do e-mail leva a criar uma nova", async () => {
+      await botao("Sair da conta").click();
+      await campo("E-mail").fill(email);
+      await botao("Esqueci a senha").click();
+      assert.equal(await campo("E-mail").inputValue(), email);
+      await botao("Enviar link").click();
+      await ver("o link chega em instantes");
+      let link;
+      for (let i = 0; !link && i < 20; i++) {
+        await p.waitForTimeout(250);
+        const caixa = await (await fetch(`${CORREIO}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
+        if (caixa.messages?.length) link = (await (await fetch(`${CORREIO}/api/v1/message/${caixa.messages[0].ID}`)).json()).Text.match(/https?:\/\/\S+verify\S+/)?.[0];
+      }
+      assert.ok(link, "o e-mail não chegou");
+      await p.goto(link);
+      await campo("Senha nova").fill("outra-senha-boa");
+      await botao("Salvar senha").click();
+      await ver("Nenhuma peça na rua.");
+      await botao("Sair da conta").click();
+      await p.goto(link);
+      await ver("Este link venceu");
+      await campo("E-mail").fill(email);
+      await campo("Senha").fill("outra-senha-boa");
       await botao("Entrar").click();
       await ver("Nenhuma peça na rua.");
     });

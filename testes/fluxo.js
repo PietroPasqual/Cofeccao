@@ -24,7 +24,25 @@ const servidor = http.createServer((req, res) => {
   const falhas = [];
   p.on("pageerror", (e) => falhas.push(e.message));
   p.on("console", (m) => m.type() === "error" && !m.text().includes("404") && falhas.push(m.text()));
-  const botao = (nome) => p.getByRole("button", { name: nome, exact: true });
+  const PAUSA = 650;
+  const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const botao = (nome) => {
+    const alvo = p.getByRole("button", { name: nome, exact: true });
+    const clicar = alvo.click.bind(alvo);
+    alvo.click = async () => {
+      await p.waitForTimeout(PAUSA);
+      await clicar();
+    };
+    return alvo;
+  };
+  const toqueDuplo = async (alvo) => {
+    await p.waitForTimeout(PAUSA);
+    await alvo.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await alvo.boundingBox();
+    await p.mouse.click(x + width / 2, y + height / 2);
+    await p.waitForTimeout(130);
+    await p.mouse.click(x + width / 2, y + height / 2);
+  };
   const captura = async (nome) => CAPTURAS && p.screenshot({ path: path.join(CAPTURAS, `${nome}.png`), fullPage: nome !== "nova-remessa" });
   const semRolagemLateral = async (onde) =>
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `rolagem lateral em ${onde}`);
@@ -37,7 +55,7 @@ const servidor = http.createServer((req, res) => {
     await p.goto(url);
     const texto = await p.locator(".numeros").innerText();
     assert.match(texto, /316/);
-    assert.match(texto, /R\$\s450,00/);
+    assert.match(texto, /R\$\s790,00/);
     assert.match(texto, /1\s*\n?remessa atrasada|remessa atrasada\s*\n?1/);
     await captura("inicio");
   });
@@ -70,10 +88,12 @@ const servidor = http.createServer((req, res) => {
   });
 
   await passo("remessa: erro de saldo aparece no campo e toque duplo cria uma só", async () => {
-    await botao("Nova remessa").click();
+    await toqueDuplo(botao("Nova remessa"));
+    await p.locator("dialog[open]").waitFor();
+    assert.equal(await p.locator("dialog .erro:visible").count(), 0);
     await p.getByLabel("Peças", { exact: true }).fill("501");
     await p.getByLabel("Preço por peça").fill("2,50");
-    await p.getByLabel("Data de entrega").fill("2030-02-05");
+    await p.getByLabel("Data de entrega").fill(prazo);
     await botao("Criar remessa").click();
     await p.getByText("Este lote só tem 500 peças disponíveis.").waitFor();
     assert.equal(await p.getByLabel("Peças", { exact: true }).getAttribute("aria-invalid"), "true");
@@ -81,7 +101,7 @@ const servidor = http.createServer((req, res) => {
     await p.getByText("Se todas voltarem boas: R$ 500,00").waitFor();
     assert.equal(await p.locator("dialog .erro:visible").count(), 0);
     await captura("nova-remessa");
-    await botao("Criar remessa").dblclick({ force: true });
+    await toqueDuplo(botao("Criar remessa"));
     await p.getByRole("heading", { name: "O que voltou" }).waitFor();
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("remessa-prototipo-v1")).remessas.length), 1);
   });
@@ -94,6 +114,8 @@ const servidor = http.createServer((req, res) => {
     await p.getByLabel("Boas").fill("100");
     await botao("Registrar").click();
     await botao("Estornar").click();
+    assert.equal(await p.evaluate(() => document.activeElement.textContent), "Voltar");
+    await p.waitForTimeout(PAUSA);
     await p.locator("dialog").getByRole("button", { name: "Estornar" }).click();
     await p.getByText("Estornado", { exact: true }).waitFor();
     await botao("Registrar retorno").click();
@@ -119,7 +141,8 @@ const servidor = http.createServer((req, res) => {
     await botao("Gerar acerto").click();
     await botao("Copiar resumo").click();
     assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Total: R\$ 450,00/);
-    await botao("Marcar como pago").click();
+    await toqueDuplo(botao("Marcar como pago"));
+    await botao("Desfazer pagamento").waitFor();
     await captura("acertos");
     await p.getByRole("link", { name: "Início" }).click();
     assert.match(await p.locator(".numeros").innerText(), /R\$\s0,00/);
@@ -131,6 +154,29 @@ const servidor = http.createServer((req, res) => {
     await p.locator("dialog[open]").waitFor();
     await p.keyboard.press("Escape");
     assert.equal(await p.evaluate(() => document.activeElement.textContent), "Nova remessa");
+  });
+
+  await passo("duas abas mostram os mesmos dados", async () => {
+    const outra = await contexto.newPage();
+    await outra.goto(`${url}#cadastros`);
+    await outra.getByRole("button", { name: "Adicionar lote" }).click();
+    await outra.getByLabel("Modelo da peça").fill("Bermuda");
+    await outra.getByLabel("Quantas peças foram cortadas").fill("90");
+    await outra.waitForTimeout(PAUSA);
+    await outra.getByRole("button", { name: "Salvar lote" }).click();
+    await p.goto(`${url}#cadastros`);
+    await p.getByText("Bermuda").waitFor();
+    await outra.waitForTimeout(PAUSA);
+    await outra.getByRole("button", { name: /^Desativar/ }).click();
+    await p.getByText("Desativada, não recebe remessa nova").waitFor();
+    await outra.close();
+  });
+
+  await passo("dados guardados com defeito não quebram a tela", async () => {
+    await p.evaluate(() => localStorage.setItem("remessa-prototipo-v1", JSON.stringify({ seq: 1, faccoes: [{ id: "<img src=x onerror=window.furou=1>", nome: "x" }], lotes: [], remessas: [], retornos: [], acertos: [], eventos: [] })));
+    await p.goto(url);
+    await p.getByText("Com as facções agora").waitFor();
+    assert.equal(await p.evaluate(() => window.furou), undefined);
   });
 
   await passo("sem armazenamento no navegador, a tela abre do mesmo jeito", async () => {
