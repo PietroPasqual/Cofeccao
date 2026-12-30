@@ -19,39 +19,40 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 | `app` | Aplicativo em React, Vite e TypeScript |
 | `supabase` | Banco de dados: tabelas, isolamento por empresa e regras |
 | `testes` | Testes do banco, do aplicativo e do protótipo |
+| `ferramentas` | Comandos para rodar e testar no computador |
 | `prototipo` | Protótipo sem login, para mostrar em entrevistas. Abra `index.html` no navegador |
 
 As regras de saldo, retorno e acerto ficam em funções do banco. O aplicativo não escreve direto em remessas, retornos nem acertos.
 
 ## Rodar
 
-Precisa de Node 22 ou mais novo e do Docker.
+Instale o [Node 22](https://nodejs.org/) ou mais novo e o [Docker](https://www.docker.com/products/docker-desktop/), e deixe o Docker aberto.
 
 ```sh
-npx supabase start
-cp app/.env.example app/.env.local
-cd app
+git clone https://github.com/PietroPasqual/Cofeccao.git
+cd Cofeccao
 npm install
-npm run dev
+npm run iniciar
 ```
 
-O primeiro comando mostra a `PUBLISHABLE_KEY`. Cole em `app/.env.local` antes de abrir http://localhost:5173.
+Abra http://localhost:5173 e crie uma conta com qualquer e-mail inventado. A primeira vez demora mais, porque baixa o banco. Os e-mails enviados pelo sistema aparecem em http://localhost:54324.
+
+Os dados ficam só no seu computador. `npm run parar` desliga o banco e mantém o que foi cadastrado.
 
 ## Testar
 
-Com o Supabase local e o aplicativo no ar:
+Feche o `npm run iniciar` antes.
 
 ```sh
-export API_URL=http://127.0.0.1:54321 PUBLISHABLE_KEY=... SECRET_KEY=...
-node --test testes/banco.test.js
-node testes/app.js
+npx playwright install chromium
+npm run testar
 ```
 
-`testes/app.js` precisa do [Playwright](https://playwright.dev/). Os testes do protótipo são `testes/regras.test.js` e `testes/fluxo.js`.
+O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada envio, na aba [Actions](https://github.com/PietroPasqual/Cofeccao/actions).
 
 ## Falta para publicar
 
-- Criar o projeto no Supabase e hospedar o aplicativo
+- Criar o projeto no Supabase e hospedar o aplicativo, com os dois valores de `app/.env.example`
 - Trocar o `site_url` pelo endereço real e configurar o envio de e-mail
 - Exigir confirmação de e-mail e ligar o captcha e os limites de tentativa de login
 - Enviar os cabeçalhos de segurança pela hospedagem, com o endereço do Supabase no lugar de `SUPABASE_URL`:

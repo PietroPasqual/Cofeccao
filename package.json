@@ -1,0 +1,16 @@
+{
+  "name": "alinhavo",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "postinstall": "npm ci --prefix app",
+    "iniciar": "node ferramentas/local.js iniciar",
+    "testar": "node ferramentas/local.js testar",
+    "parar": "supabase stop"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "supabase": "3.8.0"
+  }
+}
