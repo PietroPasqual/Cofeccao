@@ -5,7 +5,6 @@ const parado = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CURVA = "cubic-bezier(0.16, 1, 0.3, 1)";
 const QUADROS = {
   numero: [{ translate: "0 0.4em", opacity: 0 }, { translate: "0 0", opacity: 1 }],
-  carimbo: [{ scale: 1.6, rotate: "-6deg", opacity: 0 }, { scale: 0.96, rotate: "-6deg", opacity: 1, offset: 0.6 }, { scale: 1, rotate: "0deg", opacity: 1 }],
 };
 
 export function animar(alvo: HTMLElement | null, tipo: keyof typeof QUADROS) {

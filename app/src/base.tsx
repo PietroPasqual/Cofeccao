@@ -79,15 +79,6 @@ const ICONES = {
 export const Icone = ({ nome }: { nome: keyof typeof ICONES }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[nome]} /></svg>;
 export const Marca = () => <svg viewBox="0 0 32 32" aria-hidden="true"><path className="tecido" d="M1 1L2.88 3L4.75 1L6.62 3L8.5 1L10.38 3L12.25 1L14.12 3L16 1L17.88 3L19.75 1L21.62 3L23.5 1L25.38 3L27.25 1L29.12 3L31 1L29 2.88L31 4.75L29 6.62L31 8.5L29 10.38L31 12.25L29 14.12L31 16L29 17.88L31 19.75L29 21.62L31 23.5L29 25.38L31 27.25L29 29.12L31 31L29.12 29L27.25 31L25.38 29L23.5 31L21.62 29L19.75 31L17.88 29L16 31L14.12 29L12.25 31L10.38 29L8.5 31L6.62 29L4.75 31L2.88 29L1 31L3 29.12L1 27.25L3 25.38L1 23.5L3 21.62L1 19.75L3 17.88L1 16L3 14.12L1 12.25L3 10.38L1 8.5L3 6.62L1 4.75L3 2.88z" /><path d="M7 12h18M7 20h4M14 20h4M21 20h4" /></svg>;
 
-export const Carretel = () => (
-  <svg className="carretel" viewBox="0 0 96 64" aria-hidden="true">
-    <path className="tecido" d="M14 16h28v32H14z" />
-    <path d="M14 24l28-5M14 32l28-5M14 40l28-5M14 47l28-5" />
-    <path className="base" d="M8 6h40v10H8zM8 48h40v10H8z" />
-    <path className="ponta" d="M42 40c14 0 10 13 22 13h28" />
-  </svg>
-);
-
 export function Carregando({ erro, tentar }: { erro: string | undefined; tentar: () => void }) {
   return erro ? (
     <div className="vazio falha" role="alert">
@@ -418,13 +409,13 @@ export const Voltar = ({ para = "remessas" }: { para?: string }) => (
 export function ListaRemessas({ lista }: { lista: Remessa[] }) {
   const { memoria } = useSessao();
   return (
-    <ul className="lista fichas">
+    <ul className="lista">
       {lista.map((r) => (
-        <li key={r.id} className={`${r.status === "aberta" ? "remetida" : r.status} ${r.atrasada ? "atrasada" : ""}`}>
+        <li key={r.id}>
           <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}>
             <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
             <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
-            <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}<span>{situacao(r)}</span></span>
+            <span className="andamento">{situacao(r)}</span>
           </a>
         </li>
       ))}
@@ -476,7 +467,7 @@ export function Quadro({ lista }: { lista: Remessa[] }) {
       </thead>
       <tbody>
         {(coluna ? [...lista].sort(comparar) : lista).map((r) => (
-          <tr key={r.id} className={`${r.status} ${r.atrasada ? "atrasada" : ""}`} onClick={(e) => {
+          <tr key={r.id} onClick={(e) => {
             if (!(e.target as Element).closest("a")) e.currentTarget.querySelector("a")!.click();
           }}>
             <td><a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}><strong className="nome">{r.faccao}</strong> <span className="suave">{r.modelo}</span></a></td>

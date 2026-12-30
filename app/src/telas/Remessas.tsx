@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
 import { atender } from "../atalhos";
-import { Barra, BotaoAcao, Carregando, Carretel, Faixa, Icone, ListaRemessas, Quadro, Vivo, useDados, useSessao, useTitulo } from "../base";
+import { BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, Quadro, Vivo, useDados, useSessao, useTitulo } from "../base";
 import { baixarCsv } from "../csv";
-import { boas, diaMes, fimDaPrevisao, numero, pecas, reais } from "../formato";
+import { diaMes, fimDaPrevisao, numero, pecas, reais } from "../formato";
 import { NovaFaccao, NovaRemessa, NovoLote } from "../janelas";
 
 const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: () => void }) => (
@@ -39,32 +39,7 @@ function useProximo() {
   };
 }
 
-const Vazio = ({ children }: { children: ReactNode }) => <div className="vazio"><Carretel /><p>{children}</p></div>;
-
-let estreou = false;
-
-function Geral({ lista }: { lista: api.Remessa[] }) {
-  const [estreia] = useState(!estreou);
-  useEffect(() => {
-    estreou = true;
-  }, []);
-  const soma = (k: "boas" | "defeito" | "pendentes") => lista.reduce((t, r) => t + r[k], 0);
-  const r = { boas: soma("boas"), defeito: soma("defeito"), pendentes: soma("pendentes"), faltantes: 0 };
-  return (
-    <div className={`geral ${estreia ? "estreia" : ""}`}>
-      <Barra r={r} />
-      <p className="legenda">
-        <span className="boas">{boas(r.boas)}</span>
-        <span className="defeito">{numero(r.defeito)} com defeito</span>
-        <span className="pendentes">{numero(r.pendentes)} com as facções</span>
-      </p>
-    </div>
-  );
-}
-
-const Manchete = ({ n }: { n: number }) => (
-  <h1 className="manchete"><span><Vivo>{n ? pecas(n) : "Nenhuma peça"}</Vivo></span> {n > 1 ? "estão" : "está"} com as facções</h1>
-);
+const Vazio = ({ children }: { children: ReactNode }) => <div className="vazio"><p>{children}</p></div>;
 
 const URGENTES = 20;
 
@@ -77,25 +52,20 @@ export function Inicio() {
   const { dados, erro, tentar } = useDados(() => api.banco.remessas(membro.empresa_id, "abertas"), "abertas");
   return (
     <>
-      <div className="faixa"><div className="largura"><div className="retalho">
-        {p.erro && !p.dados ? <h1>Início</h1> : p.dados ? <Manchete n={p.dados.pecas_na_rua} /> : <h1 className="manchete"><span>Carregando</span> as peças…</h1>}
+      <div className="faixa"><div className="largura bloco">
+        {p.erro && !p.dados ? <h1>Início</h1> : p.dados ? <h1><Vivo>{p.dados.pecas_na_rua ? pecas(p.dados.pecas_na_rua) : "Nenhuma peça"}</Vivo> com as facções</h1> : <h1>Carregando as peças…</h1>}
         {p.dados ? (
           <ul className="numeros">
-            <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><span><span className="detalhe">{p.dados.atrasadas === 1 ? "remessa " : "remessas "}</span>{p.dados.atrasadas === 1 ? "atrasada" : "atrasadas"}</span><Icone nome="seta" /></a></li>
-            <li><a className={p.dados.a_pagar_centavos ? "pagar" : ""} href="#acertos"><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><span>a pagar</span><Icone nome="seta" /></a></li>
-            <li><a href="#acertos/previsto"><strong><Vivo>{reais(p.dados.previsto_centavos)}</Vivo></strong><span>previsto até {diaMes(ate)}</span><Icone nome="seta" /></a></li>
+            <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><span>{p.dados.atrasadas === 1 ? "Remessa atrasada" : "Remessas atrasadas"}</span><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><Icone nome="seta" /></a></li>
+            <li><a href="#acertos"><span>A pagar</span><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><Icone nome="seta" /></a></li>
+            <li><a href="#acertos/previsto"><span>Previsto até {diaMes(ate)}</span><strong><Vivo>{reais(p.dados.previsto_centavos)}</Vivo></strong><Icone nome="seta" /></a></li>
           </ul>
         ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
           <div className="reserva">
-            <ul className="numeros" aria-hidden="true">
-              <li><a><strong>0</strong><span>atrasadas</span><Icone nome="seta" /></a></li>
-              <li><a><strong>{reais(100000)}</strong><span>a pagar</span><Icone nome="seta" /></a></li>
-              <li><a><strong>{reais(100000)}</strong><span>previsto até {diaMes(ate)}</span><Icone nome="seta" /></a></li>
-            </ul>
+            <ul className="numeros" aria-hidden="true">{[1, 2, 3].map((n) => <li key={n}><a>&nbsp;</a></li>)}</ul>
           </div>
         )}
-        {(p.dados || !p.erro) && (dados ? dados.length > 0 && dados.length < api.LIMITE && <Geral lista={dados} /> : p.dados?.pecas_na_rua !== 0 && !erro && <div className="geral" />)}
-      </div></div></div>
+      </div></div>
       <div className="largura conteudo">
         {proximo.passo}
         {proximo.comecou && (

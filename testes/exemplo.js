@@ -192,7 +192,7 @@ const CAPTURAS = process.env.CAPTURAS;
     });
     await passo("os números do início abrem a parte certa de Acertos", async () => {
       await menu("Início");
-      await p.getByRole("link", { name: /previsto até/ }).click();
+      await p.getByRole("link", { name: /previsto até/i }).click();
       await p.waitForTimeout(650);
       const topo = await p.locator("#previsto").evaluate((e) => e.getBoundingClientRect().top);
       assert.ok(topo >= 0 && topo < 370, `a previsão ficou em ${topo}`);

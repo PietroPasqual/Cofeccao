@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import * as api from "../api";
-import { BotaoAcao, Carregando, Carretel, Faixa, useDados, useSessao } from "../base";
+import { BotaoAcao, Carregando, Faixa, useDados, useSessao } from "../base";
 import { boas, dataCurta, diaMes, fimDaPrevisao, numero, pecas, previstoCentavos, reais } from "../formato";
 import { DesfazerAcerto, GerarAcerto } from "../janelas";
-import { animar } from "../movimento";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
   <ul className="itens">{lista.map((r) => <li key={r.id}><a href={`#remessa/${r.id}`}>{r.modelo}</a><span>{boas(r.boas)} a {reais(r.preco_centavos)}</span><strong>{reais(r.valor_centavos)}</strong></li>)}</ul>
@@ -15,13 +14,7 @@ function porFaccao<T extends api.Previsto>(lista: T[]) {
   return [...grupos];
 }
 
-function Selo({ pago, novo }: { pago: string | null; novo: boolean }) {
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (novo) animar(ref.current, "carimbo");
-  }, [novo]);
-  return <p ref={ref} className={`selo ${pago ? "pago" : ""}`}>{pago ? `Pago em ${dataCurta(pago)}` : "Falta pagar"}</p>;
-}
+const Selo = ({ pago }: { pago: string | null }) => <p className={`selo ${pago ? "pago" : ""}`}>{pago ? `Pago em ${dataCurta(pago)}` : "Falta pagar"}</p>;
 
 const resumo = (nome: string, total: number, itens: api.Remessa[]) =>
   [
@@ -55,7 +48,6 @@ export function Acertos() {
   const { dados, erro, tentar } = useDados(() => api.banco.acertos(membro.empresa_id), "acertos");
   const [gerando, setGerando] = useState<Grupo | null>(null);
   const [desfazendo, setDesfazendo] = useState<api.Acerto | null>(null);
-  const [mexido, setMexido] = useState("");
   const dono = membro.papel === "dono";
   const grupos = (dados ? porFaccao(dados.prontas) : []).map(([faccao, lista]): Grupo => ({ faccao, lista, total: lista.reduce((t, r) => t + r.valor_centavos, 0) }));
   const copiar = async (a: api.Acerto) => {
@@ -68,15 +60,14 @@ export function Acertos() {
   };
   const marcar = (a: api.Acerto, pago: boolean) => async () => {
     await api.banco.marcarPago(a.id, pago);
-    setMexido(a.id);
     mudou(pago ? "Acerto marcado como pago" : "Pagamento desfeito");
   };
   const fichas = (lista: api.Acerto[]) => (
     <ul className="lista fichas">
       {lista.map((a) => (
-        <li key={a.id} className={`bloco ${a.pago_em ? "" : "aberto"}`}>
+        <li key={a.id} className="bloco">
           <div className="linha"><h3>{a.faccao.nome}</h3><span className="valor total">{reais(a.total_centavos)}</span></div>
-          <Selo pago={a.pago_em} novo={a.id === mexido} />
+          <Selo pago={a.pago_em} />
           <Itens lista={a.itens} />
           <div className="acoes">
             {dono && (a.pago_em
@@ -111,7 +102,7 @@ export function Acertos() {
                       </li>
                     ))}
                   </ul>
-                ) : <div className="vazio"><Carretel /><p>Nada a acertar. Encerre uma remessa para ela aparecer aqui.</p></div>}
+                ) : <div className="vazio"><p>Nada a acertar. Encerre uma remessa para ela aparecer aqui.</p></div>}
               </section>
             </div>
             <div className="pilha">

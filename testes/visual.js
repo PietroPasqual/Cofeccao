@@ -65,7 +65,7 @@ const medir = (celular) => {
       await conferir("01-entrar", p.getByRole("heading", { name: "Entrar" }));
 
       await p.goto(`${ENDERECO}/?exemplo#inicio`);
-      await conferir("02-inicio", p.locator(".geral .pecas"));
+      await conferir("02-inicio", p.locator(".numeros:not([aria-hidden])"));
       await p.goto(`${ENDERECO}/?exemplo#remessas/todas`);
       await titulo("Remessas").waitFor();
       await conferir("03-remessas", p.locator("a.remessa").first());
@@ -86,7 +86,7 @@ const medir = (celular) => {
       const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
       const p = await contexto.newPage();
       p.setDefaultTimeout(10000);
-      for (const [tela, pronto] of [["inicio", ".geral .pecas"], ["remessas/todas", ".quadro"], ["acertos", ".previsao .total"]]) {
+      for (const [tela, pronto] of [["inicio", ".numeros:not([aria-hidden])"], ["remessas/todas", ".quadro"], ["acertos", ".previsao .total"]]) {
         const arquivo = `${CAPTURAS}/impressao-${tela.split("/")[0]}`;
         await p.setViewportSize({ width: 1440, height: 900 });
         await p.emulateMedia({ media: null });
