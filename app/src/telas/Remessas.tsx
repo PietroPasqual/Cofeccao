@@ -82,7 +82,7 @@ export function Inicio() {
         {p.dados ? (
           <ul className="numeros">
             <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><span><span className="detalhe">{p.dados.atrasadas === 1 ? "remessa " : "remessas "}</span>{p.dados.atrasadas === 1 ? "atrasada" : "atrasadas"}</span><Icone nome="seta" /></a></li>
-            <li><a href="#acertos"><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><span>a pagar</span><Icone nome="seta" /></a></li>
+            <li><a className={p.dados.a_pagar_centavos ? "pagar" : ""} href="#acertos"><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><span>a pagar</span><Icone nome="seta" /></a></li>
             <li><a href="#acertos/previsto"><strong><Vivo>{reais(p.dados.previsto_centavos)}</Vivo></strong><span>previsto até {diaMes(ate)}</span><Icone nome="seta" /></a></li>
           </ul>
         ) : p.erro ? p.erro !== erro && <p>{p.erro}</p> : (
