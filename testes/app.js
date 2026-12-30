@@ -204,6 +204,7 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await botao("Gerar acerto").click();
       await botao("Gerar e marcar como pago").click();
       await ver("Pago em");
+      await p.waitForTimeout(PAUSA);
       await p.getByRole("link", { name: "Camiseta básica" }).first().click();
       await ver("Retirada do acerto");
     });
