@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Barra, Campo, Escolha, Janela, useSessao } from "./base";
-import { ErroCampo } from "./erros";
-import { boas, conferirPrazo, diasAte, lerInteiro, lerPreco, numero, pecas, reais } from "./formato";
+import { ErroCampo, ErroServidor } from "./erros";
+import { boas, conferirPrazo, diasAte, faltantes, hoje, lerInteiro, lerPreco, numero, pecas, reais, somarDias } from "./formato";
 
 interface Fechar { fechar: () => void }
+
+function preencher(form: HTMLFormElement, campos: Record<string, string>) {
+  for (const [nome, valor] of Object.entries(campos)) (form.elements.namedItem(nome) as HTMLInputElement).value = valor;
+  form.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+const PRAZOS = [7, 15, 30];
 const contar = { inputMode: "numeric", className: "contar" } as const;
 
 function useFim(fechar: () => void) {
@@ -62,6 +69,7 @@ export function NovoLote({ fechar }: Fechar) {
 }
 
 export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.Faccao[]; lotes: api.Lote[] }) {
+  const { membro } = useSessao();
   const fim = useFim(fechar);
   const [previa, setPrevia] = useState("");
   const [opcoes] = useState(() => ({
@@ -69,10 +77,40 @@ export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.
     lotes: lotes.map((l): [string, string] => [l.id, `${l.modelo} (${numero(l.saldo)} para enviar)`]),
   }));
   const [passou, setPassou] = useState(false);
+  const so = (o: [string, string][]) => (o.length === 1 ? o[0]![0] : "");
+  const [par, setPar] = useState({ faccao: so(opcoes.faccoes), lote: so(opcoes.lotes) });
+  const [sugerido, setSugerido] = useState("");
+  const campos = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let vale = true;
+    const modelo = lotes.find((l) => l.id === par.lote)?.modelo;
+    const sugerir = (preco: string) => {
+      const form = campos.current?.closest("form");
+      if (!vale || !form) return;
+      setSugerido((antes) => {
+        const atual = (form.elements.namedItem("preco") as HTMLInputElement).value;
+        return atual === "" || atual === antes ? preco : antes;
+      });
+    };
+    if (par.faccao && modelo) api.banco.ultimoPreco(membro.empresa_id, par.faccao, modelo).then((c) => sugerir(c ? reais(c).slice(3) : ""), () => sugerir(""));
+    else sugerir("");
+    return () => {
+      vale = false;
+    };
+  }, [par.faccao, par.lote]);
+  const posto = useRef("");
+  useEffect(() => {
+    if (posto.current === sugerido) return;
+    posto.current = sugerido;
+    preencher(campos.current!.closest("form")!, { preco: sugerido });
+  }, [sugerido]);
+  const [precoAtual, setPrecoAtual] = useState("");
   return (
     <Janela titulo="Nova remessa" botao="Criar remessa" fechar={fechar}
       aoDigitar={(d) => {
         setPassou(d("prazo") !== "" && diasAte(d("prazo")) < 0);
+        setPar((antes) => (antes.faccao === d("faccaoId") && antes.lote === d("loteId") ? antes : { faccao: d("faccaoId"), lote: d("loteId") }));
+        setPrecoAtual(d("preco"));
         try {
           const total = lerInteiro(d("quantidade"), "") * lerPreco(d("preco"), "");
           setPrevia(total ? `Se todas voltarem boas: ${reais(total)}` : "");
@@ -94,11 +132,19 @@ export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.
       }}>
       <Escolha nome="faccaoId" rotulo="Facção" opcoes={opcoes.faccoes} />
       <Escolha nome="loteId" rotulo="Lote" opcoes={opcoes.lotes} />
-      <div className="par">
-        <Campo nome="quantidade" rotulo="Peças" {...contar} />
-        <Campo nome="preco" rotulo="Preço por peça" inputMode="decimal" className="contar" placeholder="2,50" />
+      <div className="campo">
+        <div className="par" ref={campos}>
+          <Campo nome="quantidade" rotulo="Peças" {...contar} />
+          <Campo nome="preco" rotulo="Preço por peça" inputMode="decimal" className="contar" placeholder="2,50" />
+        </div>
+        <p className="suave achados" role="status">{sugerido && precoAtual === sugerido ? "Preço da última remessa deste modelo com esta facção. Confira." : ""}</p>
       </div>
-      <Campo nome="prazo" rotulo="Data de entrega" type="date" />
+      <div className="campo">
+        <Campo nome="prazo" rotulo="Data de entrega" type="date" />
+        <div className="atalhos" role="group" aria-label="Entrega em">
+          {PRAZOS.map((dias) => <button key={dias} type="button" onClick={(e) => preencher(e.currentTarget.form!, { prazo: somarDias(hoje(), dias) })}>{dias} dias</button>)}
+        </div>
+      </div>
       <p className="suave" aria-live="polite">{passou && "Esta data já passou: a remessa vai aparecer como atrasada. "}{previa}</p>
     </Janela>
   );
@@ -112,7 +158,7 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
   const resta = r.pendentes - vai.boas - vai.defeito;
   const falta = resta === 1 ? "Falta 1 peça" : `Faltam ${pecas(resta)}`;
   return (
-    <Janela titulo="Registrar retorno" botao="Registrar" fechar={fechar}
+    <Janela titulo="Registrar retorno" botao="Registrar" outro={resta === 0 ? "Registrar e encerrar" : undefined} fechar={fechar}
       aoDigitar={(d) => {
         const novo = { boas: 0, defeito: 0 };
         try {
@@ -123,10 +169,18 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
         }
         if (novo.boas + novo.defeito <= r.pendentes) setVai(novo);
       }}
-      enviar={async (d, chave) => {
-      await api.banco.registrarRetorno(r.id, lerInteiro(d("boas"), "boas"), lerInteiro(d("defeito"), "defeito"), chave);
-      fim("Retorno registrado");
-    }}>
+      enviar={async (d, chave, encerrar) => {
+        const voltaram = { boas: lerInteiro(d("boas"), "boas"), defeito: lerInteiro(d("defeito"), "defeito") };
+        await api.banco.registrarRetorno(r.id, voltaram.boas, voltaram.defeito, chave);
+        if (!encerrar) return fim("Retorno registrado");
+        try {
+          await api.banco.encerrarRemessa({ ...r, boas: r.boas + voltaram.boas, pendentes: 0 });
+        } catch (e) {
+          if (!(e instanceof ErroServidor)) throw e;
+          return fim("Retorno registrado, mas a remessa não foi encerrada. Tente encerrar de novo.");
+        }
+        fim("Remessa encerrada");
+      }}>
       <div className="ensaio">
         <Barra r={{ boas: r.boas + vai.boas, defeito: r.defeito + vai.defeito, pendentes: resta, faltantes: 0 }} />
         <p aria-live="polite">{resta === 0 ? "Com este retorno, tudo voltou." : resta === r.pendentes ? `${falta} nesta remessa.` : `${falta} depois deste retorno.`}</p>
@@ -136,14 +190,9 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
         <Campo nome="defeito" rotulo="Com defeito" placeholder="0" {...contar} />
       </div>
       {r.pendentes > 1 && (
-        <button type="button" onClick={(e) => {
-          const f = e.currentTarget.form!;
-          (f.elements.namedItem("boas") as HTMLInputElement).value = String(r.pendentes);
-          (f.elements.namedItem("defeito") as HTMLInputElement).value = "";
-          f.dispatchEvent(new Event("input", { bubbles: true }));
-        }}>Todas voltaram boas</button>
+        <button type="button" onClick={(e) => preencher(e.currentTarget.form!, { boas: String(r.pendentes), defeito: "" })}>Todas voltaram boas</button>
       )}
-      <p className="suave">Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente.</p>
+      <p className="suave">{resta === 0 ? "Se encerrar agora, não dá mais para mudar esta remessa." : "Conte como defeito só a peça perdida, sem conserto. A que volta para conserto continua pendente."}</p>
     </Janela>
   );
 }
@@ -164,7 +213,7 @@ export function CorrigirQuantidade({ fechar, r }: ComRemessa) {
 export function Encerrar({ fechar, r }: ComRemessa) {
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Encerrar remessa" botao={r.pendentes ? "Encerrar mesmo assim" : "Encerrar"} fechar={fechar} enviar={async () => {
+    <Janela titulo="Encerrar remessa" botao={r.pendentes ? `Encerrar com ${faltantes(r.pendentes)}` : "Encerrar"} perigo={r.pendentes > 0} fechar={fechar} enviar={async () => {
       await api.banco.encerrarRemessa(r);
       fim("Remessa encerrada");
     }}>
@@ -196,6 +245,26 @@ export function Estornar({ fechar, t }: Fechar & { t: api.Retorno }) {
       fim("Retorno estornado");
     }}>
       <p>{boas(t.boas)} e {numero(t.defeito)} com defeito {t.boas + t.defeito === 1 ? "volta a ficar pendente" : "voltam a ficar pendentes"}. O registro continua no histórico.</p>
+    </Janela>
+  );
+}
+
+export function GerarAcerto({ fechar, faccao, nome, total, quantas }: Fechar & { faccao: string; nome: string; total: number; quantas: number }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Gerar acerto" botao="Gerar acerto" outro="Gerar e marcar como pago" fechar={fechar} enviar={async (_, __, pagar) => {
+      const id = await api.banco.gerarAcerto(faccao, total);
+      if (!pagar) return fim("Acerto gerado");
+      try {
+        await api.banco.marcarPago(id, true);
+      } catch (e) {
+        if (!(e instanceof ErroServidor)) throw e;
+        return fim("Acerto gerado, mas não foi marcado como pago. Tente marcar de novo.");
+      }
+      fim("Acerto marcado como pago");
+    }}>
+      <p><strong>{nome}: {reais(total)}</strong> por {quantas === 1 ? "1 remessa encerrada" : `${numero(quantas)} remessas encerradas`}.</p>
+      <p>Confira o valor antes. Depois de gerar, não dá para desfazer o acerto.</p>
     </Janela>
   );
 }

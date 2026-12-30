@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { padroes } from "./busca";
 import { ErroCampo, SEM_CONEXAO, traduzir } from "./erros";
-import { previstoCentavos } from "./formato";
+import { hoje, previstoCentavos } from "./formato";
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE = import.meta.env.VITE_SUPABASE_CHAVE as string | undefined;
@@ -29,6 +29,8 @@ export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "pre
 export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador" }
 export type Filtro = "abertas" | "atrasadas" | "encerradas" | "todas";
+
+export type Contagens = Record<Filtro, number>;
 
 export const LIMITE = 200;
 export const PAGOS = 50;
@@ -89,6 +91,30 @@ function remessas(empresa: string, filtro: Filtro, busca = "") {
   return certo<Remessa[]>(q.order("criado_em", { ascending: false }).limit(LIMITE));
 }
 
+async function contagens(empresa: string): Promise<Contagens> {
+  const quantas = async (restringir: (q: ReturnType<typeof contar>) => PromiseLike<{ count: number | null; status: number; error: { message: string; code?: string } | null }>) => {
+    const { count, error, status } = await restringir(contar(empresa));
+    if (error) throw traduzir(error, status);
+    return count ?? 0;
+  };
+  const [abertas, atrasadas, encerradas, todas] = await Promise.all([
+    quantas((q) => q.eq("status", "aberta")),
+    quantas((q) => q.eq("status", "aberta").lt("prazo", hoje())),
+    quantas((q) => q.eq("status", "encerrada")),
+    quantas((q) => q),
+  ]);
+  return { abertas, atrasadas, encerradas, todas };
+}
+const contar = (empresa: string) => supabase.from("remessas").select("id", { count: "exact", head: true }).eq("empresa_id", empresa);
+
+const remessasDe = (empresa: string, dono: "faccao_id" | "lote_id", id: string) =>
+  certo<Remessa[]>(resumos(empresa).eq(dono, id).order("criado_em", { ascending: false }).order("id").limit(LIMITE));
+
+const ultimoPreco = async (empresa: string, faccao: string, modelo: string) =>
+  (await certo<{ preco_centavos: number }[]>(
+    supabase.from("remessas_resumo").select("preco_centavos").eq("empresa_id", empresa).eq("faccao_id", faccao).eq("modelo", modelo).neq("status", "cancelada").order("criado_em", { ascending: false }).limit(1),
+  ))[0]?.preco_centavos ?? null;
+
 const todasRemessas = (empresa: string) => todas<Remessa>(() => resumos(empresa).order("criado_em").order("id"));
 
 const detalhe = (id: string) =>
@@ -135,11 +161,11 @@ const registrarRetorno = (id: string, boas: number, defeito: number, chave: stri
   rpc("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
 const estornarRetorno = (id: string) => rpc("estornar_retorno", { p_retorno_id: id });
 const encerrarRemessa = (r: Remessa) => rpc("encerrar_remessa", { p_remessa_id: r.id, p_boas: r.boas, p_pendentes: r.pendentes });
-const gerarAcerto = (faccao: string, total: number) => rpc("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
+const gerarAcerto = (faccao: string, total: number) => rpc<string>("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
 const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
 
 const servidor = {
-  painel, previsao, faccoes, lotes, cadastros, remessas, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, criarRemessa,
+  painel, previsao, faccoes, lotes, cadastros, remessas, contagens, remessasDe, ultimoPreco, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, criarRemessa,
   corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, marcarPago,
 };
 export type Banco = typeof servidor;

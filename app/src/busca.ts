@@ -3,5 +3,5 @@ const parecida = (letra: string) => {
   const grupo = PARECIDAS[letra];
   return grupo ? `[${grupo}${grupo.toUpperCase()}]` : /[\p{L}\p{N}]/u.test(letra) ? letra : `\\${letra}`;
 };
-export const palavras = (busca: string) => busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+export const palavras = (busca: string, maximo = 6) => busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, maximo);
 export const padroes = (busca: string) => palavras(busca).map((palavra) => [...palavra].map(parecida).join("").replace(/["\\]/g, "\\$&"));

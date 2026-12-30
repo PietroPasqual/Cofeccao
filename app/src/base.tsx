@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import type { Membro, Remessa } from "./api";
+import { palavras } from "./busca";
 import { ErroCampo, ErroServidor } from "./erros";
-import { boas, faltantes, numero, pecas, prazo } from "./formato";
+import { boas, dataCurta, faltantes, numero, pecas, prazo, reais } from "./formato";
 import { useMudanca, veioDeLista } from "./movimento";
 
 export const FRESCO = 30_000;
@@ -72,6 +73,7 @@ const ICONES = {
   seta: "M9 5l7 7-7 7",
   volta: "M15 5l-7 7 7 7",
   alerta: "M12 4l9 16H3zM12 10v4M12 17h.01",
+  ordem: "M12 5v14M6 13l6 6 6-6",
 };
 
 export const Icone = ({ nome }: { nome: keyof typeof ICONES }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES[nome]} /></svg>;
@@ -117,7 +119,83 @@ export function Campo({ nome, rotulo, ajuda, ...resto }: { nome: string; rotulo:
   );
 }
 
-export function Escolha({ nome, rotulo, opcoes }: { nome: string; rotulo: string; opcoes: [string, string][] }) {
+const MUITAS = 10;
+interface PropsEscolha { nome: string; rotulo: string; opcoes: [string, string][] }
+
+export const Escolha = (props: PropsEscolha) => (props.opcoes.length > MUITAS ? <EscolhaDigitada {...props} /> : <EscolhaCurta {...props} />);
+
+function EscolhaDigitada({ nome, rotulo, opcoes }: PropsEscolha) {
+  const erro = useContext(Erro);
+  const id = useId();
+  const [valor, setValor] = useState("");
+  const [texto, setTexto] = useState("");
+  const [aberta, setAberta] = useState(false);
+  const [marcada, setMarcada] = useState(0);
+  const guardado = useRef<HTMLInputElement>(null);
+  const lista = useRef<HTMLUListElement>(null);
+  const falhou = erro?.campo === nome;
+  const termos = valor ? [] : palavras(texto);
+  const achadas = opcoes.filter(([, t]) => {
+    const limpo = palavras(t, Infinity).join(" ");
+    return termos.every((p) => limpo.includes(p));
+  });
+  useEffect(() => {
+    guardado.current!.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [valor]);
+  useEffect(() => {
+    if (aberta) lista.current?.children[marcada]?.scrollIntoView({ block: "nearest" });
+  }, [aberta, marcada]);
+  const escolher = ([v, t]: [string, string]) => {
+    setValor(v);
+    setTexto(t);
+    setAberta(false);
+  };
+  const abrir = () => {
+    setMarcada(Math.max(0, achadas.findIndex(([v]) => v === valor)));
+    setAberta(true);
+  };
+  return (
+    <div className="campo escolha">
+      <label htmlFor={id}>{rotulo}</label>
+      <input ref={guardado} type="hidden" name={nome} value={valor} />
+      <input id={id} role="combobox" autoComplete="off" placeholder="Digite para achar" value={texto}
+        aria-expanded={aberta} aria-controls={`${id}-lista`} aria-autocomplete="list"
+        aria-activedescendant={aberta && achadas.length ? `${id}-${marcada}` : undefined}
+        aria-invalid={falhou || undefined} aria-describedby={falhou ? `${id}-erro` : undefined}
+        onFocus={(e) => e.currentTarget.select()}
+        onClick={abrir}
+        onBlur={() => setAberta(false)}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          setValor("");
+          setMarcada(0);
+          setAberta(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!aberta) return abrir();
+            setMarcada((m) => Math.min(Math.max(m + (e.key === "ArrowDown" ? 1 : -1), 0), Math.max(achadas.length - 1, 0)));
+          } else if (aberta && e.key === "Enter") {
+            e.preventDefault();
+            if (achadas[marcada]) escolher(achadas[marcada]);
+          } else if (aberta && e.key === "Escape") {
+            e.preventDefault();
+            setAberta(false);
+          }
+        }} />
+      <ul ref={lista} id={`${id}-lista`} role="listbox" aria-label={rotulo} className="opcoes" hidden={!aberta || !achadas.length}>
+        {achadas.map((o, i) => (
+          <li key={o[0]} id={`${id}-${i}`} role="option" aria-selected={i === marcada} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(o)}>{o[1]}</li>
+        ))}
+      </ul>
+      <p className="suave achados" role="status">{aberta && !achadas.length ? "Nada com esse nome." : ""}</p>
+      {falhou && <p className="erro" id={`${id}-erro`}>{erro.message}</p>}
+    </div>
+  );
+}
+
+function EscolhaCurta({ nome, rotulo, opcoes }: PropsEscolha) {
   const erro = useContext(Erro);
   const id = useId();
   const falhou = erro?.campo === nome;
@@ -136,18 +214,19 @@ export function Escolha({ nome, rotulo, opcoes }: { nome: string; rotulo: string
 type Dados = (campo: string) => string;
 export interface PropsFormulario {
   botao: string;
+  outro?: string | undefined;
   perigo?: boolean;
-  enviar: (dados: Dados, chave: string) => Promise<void>;
+  enviar: (dados: Dados, chave: string, outro: boolean) => Promise<void>;
   children?: ReactNode;
   extra?: ReactNode;
   aoDigitar?: (dados: Dados) => void;
   aoEnviar?: (enviando: boolean) => void;
 }
 
-export function Formulario({ botao, perigo, enviar, children, extra, aoDigitar, aoEnviar }: PropsFormulario) {
+export function Formulario({ botao, outro, perigo, enviar, children, extra, aoDigitar, aoEnviar }: PropsFormulario) {
   const sessao = useContext(Sessao);
   const [erro, setErro] = useState<ErroCampo | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState<"principal" | "outro" | null>(null);
   const ocupado = useRef(false);
   const chave = useRef(crypto.randomUUID());
   const leitor = (f: HTMLFormElement): Dados => {
@@ -164,19 +243,20 @@ export function Formulario({ botao, perigo, enviar, children, extra, aoDigitar, 
       onSubmit={async (e) => {
         e.preventDefault();
         if (ocupado.current) return;
+        const peloOutro = (e.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-outro") ?? false;
         ocupado.current = true;
-        setEnviando(true);
+        setEnviando(peloOutro ? "outro" : "principal");
         aoEnviar?.(true);
         setErro(null);
         try {
-          await enviar(leitor(e.currentTarget), chave.current);
+          await enviar(leitor(e.currentTarget), chave.current, peloOutro);
         } catch (x) {
           setErro(x instanceof ErroCampo ? x : new ErroCampo("Algo deu errado. Tente de novo."));
           if (x instanceof ErroServidor) sessao?.mudou();
           if (!(x instanceof ErroCampo)) console.error(x instanceof Error ? x.name : "erro");
         } finally {
           ocupado.current = false;
-          setEnviando(false);
+          setEnviando(null);
           aoEnviar?.(false);
         }
       }}
@@ -185,7 +265,8 @@ export function Formulario({ botao, perigo, enviar, children, extra, aoDigitar, 
         {children}
         {erro && !erro.campo && <p className="erro" role="alert">{erro.message}</p>}
         <div className="acoes">
-          <button className={perigo ? "perigo" : "principal"} aria-disabled={enviando}>{enviando ? "Enviando…" : botao}</button>
+          <button className={perigo ? "perigo" : "principal"} aria-disabled={!!enviando}>{enviando === "principal" ? "Enviando…" : botao}</button>
+          {outro && <button data-outro aria-disabled={!!enviando}>{enviando === "outro" ? "Enviando…" : outro}</button>}
           {extra}
         </div>
       </Erro>
@@ -217,8 +298,13 @@ export function Janela({ titulo, fechar, children, ...form }: { titulo: string; 
     const d = ref.current!;
     const antes = document.activeElement;
     d.showModal();
+    const janela = window.visualViewport;
+    const subir = () => d.style.setProperty("--teclado", `${janela && janela.scale === 1 ? Math.max(0, Math.round(innerHeight - janela.height - janela.offsetTop)) : 0}px`);
+    subir();
+    for (const evento of ["resize", "scroll"]) janela?.addEventListener(evento, subir);
     if (!d.querySelector("input, select")) d.querySelector<HTMLElement>("button[type=button]")?.focus();
     return () => {
+      for (const evento of ["resize", "scroll"]) janela?.removeEventListener(evento, subir);
       d.close();
       if (antes instanceof HTMLElement && antes.isConnected) antes.focus();
     };
@@ -270,9 +356,16 @@ export function BotaoAcao({ acao, className, children }: { acao: () => Promise<v
   );
 }
 
-export const Faixa = ({ titulo, antes, children }: { titulo: string; antes?: ReactNode; children?: ReactNode }) => (
-  <div className="faixa"><div className="largura bloco">{antes}<h1>{titulo}</h1>{children}</div></div>
-);
+export function useTitulo(titulo: string) {
+  useEffect(() => {
+    document.title = `${titulo} | Alinhavo`;
+  }, [titulo]);
+}
+
+export function Faixa({ titulo, aba = titulo, antes, acao, children }: { titulo: string; aba?: string; antes?: ReactNode; acao?: ReactNode; children?: ReactNode }) {
+  useTitulo(aba);
+  return <div className="faixa"><div className="largura bloco">{antes}<div className="cabeca"><h1>{titulo}</h1>{acao}</div>{children}</div></div>;
+}
 
 export const Barra = ({ r }: { r: Pick<Remessa, "boas" | "defeito" | "pendentes" | "faltantes"> }) => (
   <span className="pecas" aria-hidden="true">
@@ -292,8 +385,8 @@ export function Vivo({ children }: { children: string }) {
   return <span ref={useMudanca<HTMLSpanElement>(children, "numero")} className="vivo">{children}</span>;
 }
 
-export const Voltar = () => (
-  <a className="volta" href="#remessas" onClick={(e) => {
+export const Voltar = ({ para = "remessas" }: { para?: string }) => (
+  <a className="volta" href={`#${para}`} onClick={(e) => {
     if (!veioDeLista()) return;
     e.preventDefault();
     history.back();
@@ -314,5 +407,66 @@ export function ListaRemessas({ lista }: { lista: Remessa[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const LARGA = matchMedia("(min-width: 900px)");
+const useLarga = () => useSyncExternalStore((mudou) => {
+  LARGA.addEventListener("change", mudou);
+  return () => LARGA.removeEventListener("change", mudou);
+}, () => LARGA.matches);
+
+const semEntrega = (texto: string) => texto.replace(/^Entrega (.)/, (_, letra: string) => letra.toUpperCase());
+const emFalta = (r: Remessa) => r.pendentes + r.faltantes;
+const COLUNAS: { chave: string; nome: string; valor: (r: Remessa) => string | number }[] = [
+  { chave: "faccao", nome: "Facção", valor: (r) => `${r.faccao} ${r.modelo}` },
+  { chave: "enviadas", nome: "Enviadas", valor: (r) => r.quantidade },
+  { chave: "boas", nome: "Boas", valor: (r) => r.boas },
+  { chave: "defeito", nome: "Defeito", valor: (r) => r.defeito },
+  { chave: "faltam", nome: "Faltam", valor: emFalta },
+  { chave: "valor", nome: "Valor", valor: (r) => r.valor_centavos },
+  { chave: "prazo", nome: "Prazo", valor: (r) => r.prazo },
+];
+let ordem: { chave: string; sobe: boolean } | undefined;
+
+export function Quadro({ lista }: { lista: Remessa[] }) {
+  const { memoria } = useSessao();
+  const [atual, setAtual] = useState(ordem);
+  if (!useLarga()) return <ListaRemessas lista={lista} />;
+  const coluna = COLUNAS.find((c) => c.chave === atual?.chave);
+  const comparar = (a: Remessa, b: Remessa) => {
+    const [x, y] = [coluna!.valor(a), coluna!.valor(b)];
+    return (atual!.sobe ? 1 : -1) * (typeof x === "string" ? x.localeCompare(String(y), "pt-BR") : x - Number(y));
+  };
+  return (
+    <table className="quadro">
+      <thead>
+        <tr>
+          {COLUNAS.map(({ chave, nome }) => {
+            const sentido = atual?.chave === chave ? (atual.sobe ? "ascending" : "descending") : undefined;
+            return (
+              <th key={chave} scope="col" aria-sort={sentido}>
+                <button type="button" onClick={() => setAtual((ordem = { chave, sobe: sentido !== "ascending" }))}>{nome}<Icone nome="ordem" /></button>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {(coluna ? [...lista].sort(comparar) : lista).map((r) => (
+          <tr key={r.id} className={`${r.status} ${r.atrasada ? "atrasada" : ""}`} onClick={(e) => {
+            if (!(e.target as Element).closest("a")) e.currentTarget.querySelector("a")!.click();
+          }}>
+            <td><a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}><strong className="nome">{r.faccao}</strong> <span className="suave">{r.modelo}</span></a></td>
+            <td>{numero(r.quantidade)}</td>
+            <td>{numero(r.boas)}</td>
+            <td>{numero(r.defeito)}</td>
+            <td className={r.faltantes ? "perdidas" : ""}>{numero(emFalta(r))}</td>
+            <td>{reais(r.valor_centavos)}</td>
+            <td><span className="suave">{dataCurta(r.prazo)}</span><span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{semEntrega(prazo(r))}</span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

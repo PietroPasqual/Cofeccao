@@ -12,6 +12,8 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 4. Encerra a remessa. O que não voltou vira faltante.
 5. Gera o acerto, que soma só as peças boas, e marca como pago.
 
+No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos podem ser desligados no rodapé.
+
 ## Pastas
 
 | Pasta | Conteúdo |

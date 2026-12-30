@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { SEM_CONEXAO } from "./erros";
 import { hoje } from "./formato";
+import { useAtalhos } from "./atalhos";
 import { Carregando, FRESCO, Icone, Marca, Sessao } from "./base";
 import type { Lembranca } from "./base";
-import { idDe, trocarTela, voltarAoPonto } from "./movimento";
+import { idDe, irParaParte, nivel, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
 import { Detalhe } from "./telas/Detalhe";
 import { CriarEmpresa, Entrar, NovaSenha } from "./telas/Entrar";
+import { TelaFaccao, TelaLote } from "./telas/Ligadas";
 import { Inicio, Remessas } from "./telas/Remessas";
 
 const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acertos"], ["cadastros", "Cadastros"]] as const;
@@ -91,6 +93,7 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
   const [velhos, setVelhos] = useState<string[]>([]);
   const relogio = useRef(0);
   const principal = useRef<HTMLElement>(null);
+  const atalhos = useAtalhos();
   const primeira = useRef(true);
   const sessao = useMemo(() => {
     const memoria = new Map<string, Lembranca>();
@@ -154,15 +157,19 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
       primeira.current = false;
       return;
     }
-    const vinda = idDe(rotaAntes.current);
+    const vinda = rotaAntes.current;
     rotaAntes.current = rota;
-    if (vinda && !idDe(rota)) return voltarAoPonto(alturaDe(rota), vinda, principal.current!);
+    if (nivel(vinda) > nivel(rota)) return voltarAoPonto(alturaDe(rota), vinda, principal.current!);
+    const parte = /^acertos\/(\w+)$/.exec(rota)?.[1];
+    if (parte) return irParaParte(parte, principal.current!);
     scrollTo(0, 0);
     principal.current?.focus({ preventScroll: true });
   }, [rota]);
 
   const id = idDe(rota);
-  const atual = id ? "remessas" : (MENU.find(([r]) => r === rota.split("/")[0])?.[0] ?? "inicio");
+  const [tipo, chave = ""] = rota.split("/");
+  const cadastro = nivel(rota) === 1;
+  const atual = id ? "remessas" : cadastro ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, ...sessao }}>
       {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a href="/?criar">Criar conta</a></p></div>}
@@ -179,9 +186,11 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
             <button type="button" onClick={sessao.recarregar}>Atualizar</button>
           </div>
         )}
-        {id ? <Detalhe key={id} id={id} /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+        {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
       </main>
-      <footer className="rodape largura">{exemplo ? <a href="/">Sair do teste</a> : <button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button>}</footer>
+      <footer className="rodape largura">{exemplo ? <a href="/">Sair do teste</a> : <button type="button" className="texto" onClick={() => void api.sair()}>Sair da conta</button>}
+        <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" className="texto" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
+      </footer>
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>
   );

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
-import { Barra, Campo, Formulario, Marca } from "../base";
+import { Barra, Campo, Formulario, Marca, useTitulo } from "../base";
 import { ErroCampo } from "../erros";
 
 type Modo = "entrar" | "criar" | "link";
@@ -38,6 +38,7 @@ export function Entrar({ linkRuim, comecaEm }: { linkRuim: boolean; comecaEm: "e
   const [modo, setModo] = useState<Modo>(comecaEm);
   const [enviado, setEnviado] = useState("");
   const [titulo, botao] = TEXTOS[modo];
+  useTitulo(titulo);
   const trocar = (m: Modo) => () => {
     setEnviado("");
     setModo(m);
@@ -75,6 +76,7 @@ export function Entrar({ linkRuim, comecaEm }: { linkRuim: boolean; comecaEm: "e
 }
 
 export function NovaSenha({ pronto }: { pronto: () => void }) {
+  useTitulo("Senha nova");
   return (
     <Porta>
       <h2>Crie sua senha nova</h2>
@@ -89,6 +91,7 @@ export function NovaSenha({ pronto }: { pronto: () => void }) {
 }
 
 export function CriarEmpresa({ pronto }: { pronto: () => void }) {
+  useTitulo("Sua confecção");
   return (
     <Porta>
       <h2>Como se chama sua confecção?</h2>

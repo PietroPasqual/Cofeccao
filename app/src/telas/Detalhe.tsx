@@ -43,7 +43,7 @@ export function Detalhe({ id }: { id: string }) {
   const aberta = r.status === "aberta";
   return (
     <>
-      <Faixa titulo={r.faccao} antes={<Voltar />}>
+      <Faixa titulo={r.faccao} aba={`${r.faccao}, ${r.modelo}`} antes={<Voltar />}>
         <p>{r.modelo}. {pecas(r.quantidade)} a {reais(r.preco_centavos)}</p>
         <p><strong className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</strong>{aberta && <span className="suave">{dataCurta(r.prazo)}</span>}</p>
       </Faixa>
@@ -64,6 +64,7 @@ export function Detalhe({ id }: { id: string }) {
               <button type="button" className={r.pendentes > 0 ? "" : "principal"} onClick={() => setJanela("encerrar")}>Encerrar remessa</button>
             </div>
           )}
+          {r.status === "encerrada" && (r.pago_em ? <p>Esta remessa já foi paga.</p> : <a className="botao principal" href={r.acerto_id ? "#acertos" : "#acertos/prontas"}>{r.acerto_id ? "Ver o acerto" : "Ir para o acerto"}</a>)}
           <section className="bloco">
             <h2>O que voltou</h2>
             {!dados ? esperando : dados.retornos.length ? (

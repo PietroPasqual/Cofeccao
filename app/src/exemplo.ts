@@ -73,6 +73,13 @@ export function criarExemplo(): Banco {
       const lista = linhas().filter((r) => (filtro === "todas" || (filtro === "atrasadas" ? r.atrasada : r.status === filtro.slice(0, -1))) && palavras(busca).every((p) => simples(`${r.faccao} ${r.modelo}`).includes(p)));
       return filtro === "abertas" || filtro === "atrasadas" ? lista.sort(porPrazo) : lista.reverse();
     },
+    contagens: async () => {
+      const lista = linhas();
+      const status = (s: string) => lista.filter((r) => r.status === s).length;
+      return { abertas: status("aberta"), atrasadas: lista.filter((r) => r.atrasada).length, encerradas: status("encerrada"), todas: lista.length };
+    },
+    remessasDe: async (_, dono, id) => linhas().filter((r) => r[dono] === id).reverse(),
+    ultimoPreco: async (_, faccao, modelo) => linhas().filter((r) => r.faccao_id === faccao && r.modelo === modelo && r.status !== "cancelada").at(-1)?.preco_centavos ?? null,
     todasRemessas: async () => linhas(),
     detalhe: async (id) => {
       const r = e.remessas.find((x) => x.id === volta(id));
@@ -102,7 +109,10 @@ export function criarExemplo(): Banco {
     registrarRetorno: async (id, boas, defeito, chave) => mudar(() => R.registrarRetorno(e, volta(id), { boas, defeito, chave })),
     estornarRetorno: async (id) => mudar(() => R.estornarRetorno(e, volta(id))),
     encerrarRemessa: async (r) => mudar(() => R.encerrarRemessa(e, volta(r.id))),
-    gerarAcerto: async (faccao) => mudar(() => R.gerarAcerto(e, volta(faccao))),
+    gerarAcerto: async (faccao) => {
+      mudar(() => R.gerarAcerto(e, volta(faccao)));
+      return ida(e.acertos.at(-1)!.id);
+    },
     marcarPago: async (id, pago) => mudar(() => R.marcarPago(e, volta(id), pago)),
   };
 }
