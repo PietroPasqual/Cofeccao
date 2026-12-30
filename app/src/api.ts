@@ -162,11 +162,12 @@ const registrarRetorno = (id: string, boas: number, defeito: number, chave: stri
 const estornarRetorno = (id: string) => rpc("estornar_retorno", { p_retorno_id: id });
 const encerrarRemessa = (r: Remessa) => rpc("encerrar_remessa", { p_remessa_id: r.id, p_boas: r.boas, p_pendentes: r.pendentes });
 const gerarAcerto = (faccao: string, total: number) => rpc<string>("gerar_acerto", { p_faccao_id: faccao, p_total_centavos: total });
+const desfazerAcerto = (id: string) => rpc("desfazer_acerto", { p_acerto_id: id });
 const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_id: id, p_pago: pago });
 
 const servidor = {
   painel, previsao, faccoes, lotes, cadastros, remessas, contagens, remessasDe, ultimoPreco, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, criarRemessa,
-  corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, marcarPago,
+  corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, desfazerAcerto, marcarPago,
 };
 export type Banco = typeof servidor;
 export let banco: Banco = servidor;

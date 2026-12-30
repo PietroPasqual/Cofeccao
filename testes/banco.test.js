@@ -166,6 +166,50 @@ test("operador lança, mas não gera acerto nem paga", async () => {
   assert.equal((await ler(a.token, `acertos?id=eq.${acerto}`))[0].pago_em, null);
 });
 
+test("desfazer o acerto devolve as remessas, só para o dono e só antes de pagar", async () => {
+  const { id, f, dados } = await base();
+  const outra = await certo(rpc(a.token, "criar_remessa", { ...dados, p_quantidade: 10, p_chave: randomUUID() }));
+  await certo(voltar(id, 100));
+  for (const x of [id, outra]) await certo(rpc(a.token, "encerrar_remessa", { p_remessa_id: x }));
+  const acerto = await certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f }));
+  const desfazer = (token) => rpc(token, "desfazer_acerto", { p_acerto_id: acerto });
+  const aPagar = async () => (await ler(a.token, "painel"))[0].a_pagar_centavos;
+  const antes = await aPagar();
+  await recusa(desfazer(op.token), /Só o dono/);
+  await recusa(desfazer(b.token), /não encontrado/);
+  await recusa(desfazer(null), /permission denied/);
+  await certo(rpc(a.token, "marcar_pago", { p_acerto_id: acerto, p_pago: true }));
+  await recusa(desfazer(a.token), /já foi pago/);
+  assert.equal((await resumo(id)).acerto_id, acerto);
+  await certo(rpc(a.token, "marcar_pago", { p_acerto_id: acerto, p_pago: false }));
+  for (const r of await Promise.all(Array.from({ length: 4 }, () => desfazer(a.token)))) assert.ok(r.ok, JSON.stringify(r));
+  await recusa(desfazer(b.token), /não encontrado/);
+  assert.deepEqual(await ler(a.token, `acertos?id=eq.${acerto}`), []);
+  for (const x of [id, outra]) {
+    const r = await resumo(x);
+    assert.deepEqual([r.status, r.acerto_id], ["encerrada", null]);
+    assert.deepEqual((await ler(a.token, `eventos?remessa_id=eq.${x}&tipo=eq.acerto_desfeito`)).map((e) => [e.dados, e.criado_por]), [[{ acerto_id: acerto, total_centavos: 25000 }, a.id]]);
+  }
+  assert.equal(await aPagar(), antes);
+  await certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f, p_total_centavos: 25000 }));
+});
+
+test("pagar e desfazer ao mesmo tempo nunca deixa remessa solta em acerto pago", async () => {
+  for (let i = 0; i < 5; i++) {
+    const { id, f } = await base();
+    await certo(voltar(id, 10));
+    await certo(rpc(a.token, "encerrar_remessa", { p_remessa_id: id }));
+    const acerto = await certo(rpc(a.token, "gerar_acerto", { p_faccao_id: f }));
+    const [pago, desfeito] = await Promise.all([
+      rpc(a.token, "marcar_pago", { p_acerto_id: acerto, p_pago: true }),
+      rpc(a.token, "desfazer_acerto", { p_acerto_id: acerto }),
+    ]);
+    assert.notEqual(pago.ok, desfeito.ok);
+    const r = await resumo(id);
+    assert.deepEqual([r.acerto_id, r.pago_em !== null], pago.ok ? [acerto, true] : [null, false]);
+  }
+});
+
 test("empresa B não vê nem altera nada da empresa A", async () => {
   const { id, f, l, dados } = await base();
   const t = await certo(voltar(id, 10));

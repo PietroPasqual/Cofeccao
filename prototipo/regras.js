@@ -258,6 +258,17 @@ globalThis.Regras = (() => {
     return itens.reduce((e, r) => comEvento(e, r.id, "Incluída no acerto", agora), novo);
   }
 
+  function desfazerAcerto(estado, acertoId, agora = new Date()) {
+    const acerto = achar(estado.acertos, acertoId, "Conta do acerto");
+    if (acerto.pagoEm) falhar("Este acerto já foi pago. Desfaça o pagamento antes.");
+    const novo = {
+      ...estado,
+      acertos: estado.acertos.filter((a) => a.id !== acertoId),
+      remessas: estado.remessas.map((r) => (r.acertoId === acertoId ? { ...r, acertoId: null } : r)),
+    };
+    return estado.remessas.filter((r) => r.acertoId === acertoId).reduce((e, r) => comEvento(e, r.id, "Retirada do acerto", agora), novo);
+  }
+
   function marcarPago(estado, acertoId, pago, agora = new Date()) {
     const acerto = achar(estado.acertos, acertoId, "Conta do acerto");
     if (Boolean(acerto.pagoEm) === pago) return estado;
@@ -309,6 +320,6 @@ globalThis.Regras = (() => {
   return {
     ErroRegra, confere, vazio, exemplo, pecas, textoBoas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
     criarFaccao, editarFaccao, mudarFaccao, criarLote, criarRemessa, corrigirQuantidade, cancelarRemessa, registrarRetorno, estornarRetorno,
-    encerrarRemessa, semAcerto, gerarAcerto, marcarPago,
+    encerrarRemessa, semAcerto, gerarAcerto, desfazerAcerto, marcarPago,
   };
 })();

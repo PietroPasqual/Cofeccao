@@ -10,7 +10,7 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 2. Cria a remessa, com quantidade, preço por peça e data de entrega.
 3. Registra as peças que voltam, boas ou com defeito.
 4. Encerra a remessa. O que não voltou vira faltante.
-5. Gera o acerto, que soma só as peças boas, e marca como pago.
+5. Gera o acerto, que soma só as peças boas, e marca como pago. Enquanto não estiver pago, o acerto pode ser desfeito.
 
 No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos podem ser desligados no rodapé.
 

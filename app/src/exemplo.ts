@@ -31,6 +31,7 @@ interface Regras {
   estornarRetorno(e: Estado, id: number): Estado;
   encerrarRemessa(e: Estado, id: number): Estado;
   gerarAcerto(e: Estado, id: number): Estado;
+  desfazerAcerto(e: Estado, id: number): Estado;
   marcarPago(e: Estado, id: number, pago: boolean): Estado;
 }
 
@@ -113,6 +114,7 @@ export function criarExemplo(): Banco {
       mudar(() => R.gerarAcerto(e, volta(faccao)));
       return ida(e.acertos.at(-1)!.id);
     },
+    desfazerAcerto: async (id) => mudar(() => R.desfazerAcerto(e, volta(id))),
     marcarPago: async (id, pago) => mudar(() => R.marcarPago(e, volta(id), pago)),
   };
 }

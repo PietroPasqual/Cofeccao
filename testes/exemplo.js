@@ -147,6 +147,17 @@ const CAPTURAS = process.env.CAPTURAS;
       await ficha.getByText("Pago em").waitFor();
       assert.match(await ficha.locator(".total").innerText(), /R\$\s850,00/);
     });
+    await passo("desfaz o acerto que ainda não foi pago", async () => {
+      const ficha = p.locator("li.bloco", { hasText: "Facção Ponto Cheio" });
+      assert.equal(await p.getByRole("button", { name: "Desfazer acerto" }).count(), 1);
+      await clicar("Desfazer acerto");
+      await p.locator("dialog").getByText("Facção Ponto Cheio: R$ 450,00").waitFor();
+      await p.waitForTimeout(650);
+      await p.locator("dialog").getByRole("button", { name: "Desfazer acerto" }).click();
+      await ficha.getByRole("button", { name: "Gerar acerto" }).waitFor();
+      assert.equal(await p.getByRole("heading", { name: "Falta pagar" }).count(), 0);
+      assert.match(await ficha.locator(".total").innerText(), /R\$\s450,00/);
+    });
     await passo("nova remessa sugere o último preço e não apaga o que foi digitado", async () => {
       await menu("Início");
       await clicar("Nova remessa");

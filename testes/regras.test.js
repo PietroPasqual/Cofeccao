@@ -110,6 +110,18 @@ test("cada remessa entra em um só acerto e o pagamento pode ser desfeito", () =
   assert.equal(R.marcarPago(pago, x.acertos[0].id, false).acertos[0].pagoEm, null);
 });
 
+test("desfazer o acerto devolve as remessas e só vale antes de pagar", () => {
+  const { e, id, faccaoId } = base();
+  const x = R.gerarAcerto(R.encerrarRemessa(volta(e, id, 100), id), faccaoId);
+  const acertoId = x.acertos[0].id;
+  assert.throws(() => R.desfazerAcerto(R.marcarPago(x, acertoId, true), acertoId), /já foi pago/);
+  const y = R.desfazerAcerto(x, acertoId);
+  assert.deepEqual(y.acertos, []);
+  assert.deepEqual(R.semAcerto(y, faccaoId).map((r) => r.id), [id]);
+  assert.equal(R.painel(y, "2027-02-01").aPagarCentavos, 25000);
+  assert.equal(R.gerarAcerto(y, faccaoId).acertos[0].totalCentavos, 25000);
+});
+
 test("remessa sem peça boa entra no acerto com valor zero", () => {
   const { e, id, faccaoId } = base();
   const x = R.gerarAcerto(R.encerrarRemessa(e, id), faccaoId);

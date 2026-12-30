@@ -193,6 +193,20 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await botao("Desfazer pagamento").waitFor();
       await ver("Pago em");
     });
+    await passo("desfazer o acerto e gerar de novo", async () => {
+      assert.equal(await p.getByRole("button", { name: "Desfazer acerto" }).count(), 0);
+      await botao("Desfazer pagamento").click();
+      await botao("Desfazer acerto").click();
+      await p.getByRole("dialog").getByText("A remessa volta para").waitFor();
+      await p.waitForTimeout(PAUSA);
+      await p.getByRole("dialog").getByRole("button", { name: "Desfazer acerto" }).click();
+      await p.getByRole("dialog").waitFor({ state: "detached" });
+      await botao("Gerar acerto").click();
+      await botao("Gerar e marcar como pago").click();
+      await ver("Pago em");
+      await p.getByRole("link", { name: "Camiseta básica" }).first().click();
+      await ver("Retirada do acerto");
+    });
     await passo("baixar planilha", async () => {
       await menu("Remessas");
       const [arquivo] = await Promise.all([p.waitForEvent("download"), botao("Baixar planilha").click()]);

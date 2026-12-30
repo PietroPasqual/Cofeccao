@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "../api";
 import { BotaoAcao, Carregando, Carretel, Faixa, useDados, useSessao } from "../base";
 import { boas, dataCurta, diaMes, fimDaPrevisao, numero, pecas, previstoCentavos, reais } from "../formato";
-import { GerarAcerto } from "../janelas";
+import { DesfazerAcerto, GerarAcerto } from "../janelas";
 import { animar } from "../movimento";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
@@ -54,6 +54,7 @@ export function Acertos() {
   const { membro, mudou, avisar } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.acertos(membro.empresa_id), "acertos");
   const [gerando, setGerando] = useState<Grupo | null>(null);
+  const [desfazendo, setDesfazendo] = useState<api.Acerto | null>(null);
   const [mexido, setMexido] = useState("");
   const dono = membro.papel === "dono";
   const grupos = (dados ? porFaccao(dados.prontas) : []).map(([faccao, lista]): Grupo => ({ faccao, lista, total: lista.reduce((t, r) => t + r.valor_centavos, 0) }));
@@ -82,6 +83,7 @@ export function Acertos() {
               ? <BotaoAcao acao={marcar(a, false)}>Desfazer pagamento</BotaoAcao>
               : <BotaoAcao className="principal" acao={marcar(a, true)}>Marcar como pago</BotaoAcao>)}
             <button type="button" onClick={() => void copiar(a)}>Copiar resumo</button>
+            {dono && !a.pago_em && <button type="button" className="texto" onClick={() => setDesfazendo(a)}>Desfazer acerto</button>}
           </div>
         </li>
       ))}
@@ -123,6 +125,7 @@ export function Acertos() {
           </>
         )}
       </div>
+      {desfazendo && <DesfazerAcerto fechar={() => setDesfazendo(null)} a={desfazendo} />}
       {gerando && <GerarAcerto fechar={() => setGerando(null)} faccao={gerando.faccao} nome={gerando.lista[0]!.faccao} total={gerando.total} quantas={gerando.lista.length} />}
     </>
   );

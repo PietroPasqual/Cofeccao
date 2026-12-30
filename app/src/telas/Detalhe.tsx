@@ -15,6 +15,7 @@ function textoEvento({ tipo, dados: d }: api.Evento): string {
     case "retorno_estornado": return `Estorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
     case "remessa_encerrada": return `Remessa encerrada. Faltantes: ${n(d.faltantes)}`;
     case "acerto_gerado": return "Incluída no acerto";
+    case "acerto_desfeito": return "Retirada do acerto";
     case "acerto_pago": return "Acerto marcado como pago";
     case "pagamento_desfeito": return "Pagamento desfeito";
     default: return tipo;

@@ -264,7 +264,20 @@ export function GerarAcerto({ fechar, faccao, nome, total, quantas }: Fechar & {
       fim("Acerto marcado como pago");
     }}>
       <p><strong>{nome}: {reais(total)}</strong> por {quantas === 1 ? "1 remessa encerrada" : `${numero(quantas)} remessas encerradas`}.</p>
-      <p>Confira o valor antes. Depois de gerar, não dá para desfazer o acerto.</p>
+      <p>Confira o valor antes. Dá para desfazer enquanto não estiver pago.</p>
+    </Janela>
+  );
+}
+
+export function DesfazerAcerto({ fechar, a }: Fechar & { a: api.Acerto }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Desfazer acerto" botao="Desfazer acerto" perigo fechar={fechar} enviar={async () => {
+      await api.banco.desfazerAcerto(a.id);
+      fim("Acerto desfeito");
+    }}>
+      <p><strong>{a.faccao.nome}: {reais(a.total_centavos)}</strong></p>
+      <p>{a.itens.length === 1 ? "A remessa volta" : `As ${numero(a.itens.length)} remessas voltam`} para “Prontas para acertar” e {a.itens.length === 1 ? "continua encerrada" : "continuam encerradas"}. O histórico guarda o que foi feito.</p>
     </Janela>
   );
 }
