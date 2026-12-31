@@ -118,6 +118,17 @@ test("o preço pode ser corrigido até entrar no acerto", () => {
   assert.throws(() => R.corrigirPreco(R.cancelarRemessa(e, id), id, "1,00"), /cancelada/);
 });
 
+test("a data de entrega pode mudar enquanto a remessa está aberta", () => {
+  const { e, id } = base();
+  const y = R.mudarPrazo(e, id, "2027-02-20", AGORA);
+  assert.equal(y.remessas[0].prazo, "2027-02-20");
+  assert.match(y.eventos.at(-1).texto, /Entrega mudou de 05\/02\/2027 para 20\/02\/2027/);
+  assert.equal(R.mudarPrazo(y, id, "2027-02-20", AGORA), y);
+  assert.throws(() => R.mudarPrazo(e, id, "", AGORA), /data de entrega/);
+  assert.throws(() => R.mudarPrazo(e, id, "2207-02-20", AGORA), /ano/);
+  assert.throws(() => R.mudarPrazo(R.encerrarRemessa(e, id), id, "2027-02-20", AGORA), /não está mais aberta/);
+});
+
 test("cada remessa entra em um só acerto e o pagamento pode ser desfeito", () => {
   const { e, id, faccaoId, dados } = base();
   let x = R.encerrarRemessa(volta(e, id, 100), id);

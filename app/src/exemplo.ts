@@ -28,6 +28,7 @@ interface Regras {
   criarRemessa(e: Estado, d: Texto): Estado;
   corrigirQuantidade(e: Estado, id: number, quantidade: number): Estado;
   corrigirPreco(e: Estado, id: number, preco: string): Estado;
+  mudarPrazo(e: Estado, id: number, prazo: string): Estado;
   cancelarRemessa(e: Estado, id: number): Estado;
   registrarRetorno(e: Estado, id: number, d: Texto): Estado;
   estornarRetorno(e: Estado, id: number): Estado;
@@ -110,6 +111,7 @@ export function criarExemplo(): Banco {
     },
     corrigirQuantidade: async (id, quantidade) => mudar(() => R.corrigirQuantidade(e, volta(id), quantidade)),
     corrigirPreco: async (id, preco) => mudar(() => R.corrigirPreco(e, volta(id), (preco / 100).toFixed(2))),
+    mudarPrazo: async (id, prazo) => mudar(() => R.mudarPrazo(e, volta(id), prazo)),
     cancelarRemessa: async (id) => mudar(() => R.cancelarRemessa(e, volta(id))),
     registrarRetorno: async (id, boas, defeito, chave) => mudar(() => R.registrarRetorno(e, volta(id), { boas, defeito, chave })),
     estornarRetorno: async (id) => mudar(() => R.estornarRetorno(e, volta(id))),

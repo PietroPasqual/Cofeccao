@@ -174,6 +174,17 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await botao("Salvar correção").click();
       await p.waitForFunction(() => document.querySelector(".contagem .pendentes dd").innerText === "15");
     });
+    await passo("mudar a data de entrega", async () => {
+      await botao("Mudar data de entrega").click();
+      assert.equal(await campo("Data de entrega").inputValue(), prazo);
+      await botao("7 dias").click();
+      await botao("Salvar data").click();
+      await ver("Entrega em 7 dias");
+      await botao("Mudar data de entrega").click();
+      await campo("Data de entrega").fill(prazo);
+      await botao("Salvar data").click();
+      await ver(/Entrega em 3[01] dias/);
+    });
     await passo("encerrar com faltantes", async () => {
       await botao("Encerrar remessa").click();
       await ver("15 peças não voltaram e ficarão como faltantes.");

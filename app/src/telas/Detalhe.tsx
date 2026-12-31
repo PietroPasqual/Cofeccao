@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as api from "../api";
 import { Barra, Carregando, Faixa, Vivo, Voltar, useDados, useSessao } from "../base";
 import { boas, dataCurta, numero, pecas, prazo, quando, reais } from "../formato";
-import { Cancelar, CorrigirPreco, CorrigirQuantidade, Encerrar, Estornar, RegistrarRetorno } from "../janelas";
+import { Cancelar, CorrigirPreco, CorrigirQuantidade, Encerrar, Estornar, MudarPrazo, RegistrarRetorno } from "../janelas";
 
 const n = (v: unknown) => numero(Number(v));
 
@@ -11,6 +11,7 @@ function textoEvento({ tipo, dados: d }: api.Evento): string {
     case "remessa_criada": return `Remessa criada com ${pecas(Number(d.quantidade))} a ${reais(Number(d.preco_centavos))}`;
     case "quantidade_corrigida": return `Quantidade corrigida de ${n(d.antes)} para ${n(d.depois)}`;
     case "preco_corrigido": return `Preço corrigido de ${reais(Number(d.antes))} para ${reais(Number(d.depois))}`;
+    case "prazo_mudado": return `Entrega mudou de ${dataCurta(String(d.antes))} para ${dataCurta(String(d.depois))}`;
     case "remessa_cancelada": return "Remessa cancelada";
     case "retorno_registrado": return `Retorno de ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
     case "retorno_estornado": return `Retorno desfeito: ${boas(Number(d.boas))} e ${n(d.defeito)} com defeito`;
@@ -29,7 +30,7 @@ function autorDe(e: api.Evento, usuario: string) {
   return e.criado_por === usuario ? "por você" : "por outra pessoa da equipe";
 }
 
-type Aberta = "retorno" | "encerrar" | "corrigir" | "preco" | "cancelar" | api.Retorno | null;
+type Aberta = "retorno" | "encerrar" | "corrigir" | "preco" | "prazo" | "cancelar" | api.Retorno | null;
 const NOMES = { boas: "Boas", defeito: "Defeito", pendentes: "Pendentes", faltantes: "Faltantes" };
 
 export function Detalhe({ id }: { id: string }) {
@@ -89,6 +90,7 @@ export function Detalhe({ id }: { id: string }) {
               {r.acerto_id ? <p className="suave">Para corrigir o preço, desfaça antes o acerto.</p> : <div className="acoes">
                 {aberta && <button type="button" onClick={() => setJanela("corrigir")}>Corrigir quantidade enviada</button>}
                 <button type="button" onClick={() => setJanela("preco")}>Corrigir preço por peça</button>
+                {aberta && <button type="button" onClick={() => setJanela("prazo")}>Mudar data de entrega</button>}
                 {aberta && !voltou && <button type="button" className="perigo" onClick={() => setJanela("cancelar")}>Cancelar remessa</button>}
               </div>}
               {aberta && voltou && <p className="suave">Para cancelar a remessa, desfaça antes o que está em “O que voltou”.</p>}
@@ -104,6 +106,7 @@ export function Detalhe({ id }: { id: string }) {
       {janela === "encerrar" && <Encerrar fechar={fechar} r={r} />}
       {janela === "corrigir" && <CorrigirQuantidade fechar={fechar} r={r} />}
       {janela === "preco" && <CorrigirPreco fechar={fechar} r={r} />}
+      {janela === "prazo" && <MudarPrazo fechar={fechar} r={r} />}
       {janela === "cancelar" && <Cancelar fechar={fechar} r={r} />}
       {janela && typeof janela === "object" && <Estornar fechar={fechar} t={janela} />}
     </>

@@ -12,6 +12,11 @@ function preencher(form: HTMLFormElement, campos: Record<string, string>) {
 }
 
 const PRAZOS = [7, 15, 30];
+const Atalhos = () => (
+  <div className="atalhos" role="group" aria-label="Entrega em">
+    {PRAZOS.map((dias) => <button key={dias} type="button" onClick={(e) => preencher(e.currentTarget.form!, { prazo: somarDias(hoje(), dias) })}>{dias} dias</button>)}
+  </div>
+);
 const contar = { inputMode: "numeric", className: "contar" } as const;
 
 function useFim(fechar: () => void) {
@@ -159,9 +164,7 @@ export function NovaRemessa({ fechar, faccoes, lotes }: Fechar & { faccoes: api.
       </div>
       <div className="campo">
         <Campo nome="prazo" rotulo="Data de entrega" type="date" ajuda="Quando a facção devolve as peças prontas." />
-        <div className="atalhos" role="group" aria-label="Entrega em">
-          {PRAZOS.map((dias) => <button key={dias} type="button" onClick={(e) => preencher(e.currentTarget.form!, { prazo: somarDias(hoje(), dias) })}>{dias} dias</button>)}
-        </div>
+        <Atalhos />
       </div>
       <p className="suave" aria-live="polite">{passou && "Esta data já passou: a remessa vai aparecer como atrasada. "}{previa}</p>
     </Janela>
@@ -247,6 +250,22 @@ export function CorrigirPreco({ fechar, r }: ComRemessa) {
       }}>
       <Campo nome="preco" rotulo="Preço certo por peça" inputMode="decimal" className="contar" defaultValue={reais(r.preco_centavos).slice(3)} />
       {quantas > 0 && <p className="suave" aria-live="polite">{r.boas ? `Valor das ${boas(r.boas)}` : "Se todas voltarem boas"}: {reais(quantas * preco)}</p>}
+    </Janela>
+  );
+}
+
+export function MudarPrazo({ fechar, r }: ComRemessa) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Mudar data de entrega" botao="Salvar data" fechar={fechar} enviar={async (d) => {
+      conferirPrazo(d("prazo"), "prazo");
+      await api.banco.mudarPrazo(r.id, d("prazo"));
+      fim("Data de entrega mudada");
+    }}>
+      <div className="campo">
+        <Campo nome="prazo" rotulo="Data de entrega" type="date" defaultValue={r.prazo} ajuda="Os botões contam a partir de hoje." />
+        <Atalhos />
+      </div>
     </Janela>
   );
 }

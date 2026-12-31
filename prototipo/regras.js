@@ -166,6 +166,11 @@ globalThis.Regras = (() => {
     return { ...estado, lotes: alterar(estado.lotes, id, novo) };
   }
 
+  function conferirPrazo(prazo, agora) {
+    if (!dataValida(prazo ?? "")) falhar("Escolha a data de entrega.", "prazo");
+    if (Math.abs(diasAte(prazo, hoje(agora))) > 730) falhar("Confira o ano da data de entrega.", "prazo");
+  }
+
   function criarRemessa(estado, dados, agora = new Date()) {
     if (!dados.chave) falhar("Falta a chave de envio.");
     if (estado.remessas.some((r) => r.chave === dados.chave)) return estado;
@@ -176,8 +181,7 @@ globalThis.Regras = (() => {
     const saldo = saldoLote(estado, lote.id);
     if (quantidade > saldo) falhar(`Este lote só tem ${pecas(saldo)} disponíveis.`, "quantidade");
     const precoCentavos = lerPreco(dados.preco, "preco");
-    if (!dataValida(dados.prazo ?? "")) falhar("Escolha a data de entrega.", "prazo");
-    if (Math.abs(diasAte(dados.prazo, hoje(agora))) > 730) falhar("Confira o ano da data de entrega.", "prazo");
+    conferirPrazo(dados.prazo, agora);
     const novo = incluir(estado, "remessas", {
       faccaoId: faccao.id,
       loteId: lote.id,
@@ -217,6 +221,14 @@ globalThis.Regras = (() => {
     if (precoCentavos === remessa.precoCentavos) return estado;
     const novo = { ...estado, remessas: alterar(estado.remessas, id, { precoCentavos }) };
     return comEvento(novo, id, `Preço corrigido de ${reais(remessa.precoCentavos)} para ${reais(precoCentavos)}`, agora);
+  }
+
+  function mudarPrazo(estado, id, prazo, agora = new Date()) {
+    const remessa = exigirAberta(estado, id);
+    conferirPrazo(prazo, agora);
+    if (prazo === remessa.prazo) return estado;
+    const [antes, depois] = [remessa.prazo, prazo].map((d) => d.split("-").reverse().join("/"));
+    return comEvento({ ...estado, remessas: alterar(estado.remessas, id, { prazo }) }, id, `Entrega mudou de ${antes} para ${depois}`, agora);
   }
 
   function cancelarRemessa(estado, id, agora = new Date()) {
@@ -338,7 +350,7 @@ globalThis.Regras = (() => {
 
   return {
     ErroRegra, confere, vazio, exemplo, pecas, textoBoas, reais, lerInteiro, lerPreco, hoje, somarDias, diasAte, resumo, saldoLote, atrasada, painel,
-    criarFaccao, editarFaccao, mudarFaccao, criarLote, editarLote, criarRemessa, corrigirQuantidade, corrigirPreco, cancelarRemessa, registrarRetorno, estornarRetorno,
+    criarFaccao, editarFaccao, mudarFaccao, criarLote, editarLote, criarRemessa, corrigirQuantidade, corrigirPreco, mudarPrazo, cancelarRemessa, registrarRetorno, estornarRetorno,
     encerrarRemessa, semAcerto, gerarAcerto, desfazerAcerto, marcarPago,
   };
 })();

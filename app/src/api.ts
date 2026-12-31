@@ -158,6 +158,7 @@ const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; pre
   });
 const corrigirQuantidade = (id: string, quantidade: number) => rpc("corrigir_quantidade", { p_remessa_id: id, p_quantidade: quantidade });
 const corrigirPreco = (id: string, preco: number) => rpc("corrigir_preco", { p_remessa_id: id, p_preco_centavos: preco });
+const mudarPrazo = (id: string, prazo: string) => rpc("mudar_prazo", { p_remessa_id: id, p_prazo: prazo });
 const cancelarRemessa = (id: string) => rpc("cancelar_remessa", { p_remessa_id: id });
 const registrarRetorno = (id: string, boas: number, defeito: number, chave: string) =>
   rpc("registrar_retorno", { p_remessa_id: id, p_boas: boas, p_defeito: defeito, p_chave: chave });
@@ -169,7 +170,7 @@ const marcarPago = (id: string, pago: boolean) => rpc("marcar_pago", { p_acerto_
 
 const servidor = {
   painel, previsao, faccoes, lotes, cadastros, remessas, contagens, remessasDe, ultimoPreco, todasRemessas, detalhe, acertos, criarFaccao, mudarFaccao, criarLote, editarLote, criarRemessa,
-  corrigirQuantidade, corrigirPreco, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, desfazerAcerto, marcarPago,
+  corrigirQuantidade, corrigirPreco, mudarPrazo, cancelarRemessa, registrarRetorno, estornarRetorno, encerrarRemessa, gerarAcerto, desfazerAcerto, marcarPago,
 };
 export type Banco = typeof servidor;
 export let banco: Banco = servidor;
