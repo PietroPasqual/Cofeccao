@@ -287,15 +287,15 @@ const CAPTURAS = process.env.CAPTURAS;
       assert.equal(await p.getByRole("dialog").count(), 0);
       await p.setViewportSize({ width: 360, height: 740 });
     });
-    await passo("recarregar volta ao começo e sair leva a entrar", async () => {
+    await passo("recarregar volta ao começo e sair leva a pedir acesso", async () => {
       await p.reload();
       await menu("Cadastros");
       await p.getByRole("heading", { name: "Facção Linha Reta" }).waitFor();
       assert.equal(await p.getByRole("heading", { name: "Ateliê Novo" }).count(), 0);
-      await p.getByRole("link", { name: "Entrar" }).click();
-      await p.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.deepEqual(fora, [], "o teste sem conta não pode chamar o servidor");
+      await p.getByRole("link", { name: "Pedir acesso" }).click();
+      await p.getByRole("heading", { name: "Peça seu acesso" }).waitFor();
     });
-    assert.deepEqual(fora, [], "o teste sem conta não pode chamar o servidor");
     assert.deepEqual(erros, []);
     console.log("Teste sem conta completo sem erros");
   } finally {

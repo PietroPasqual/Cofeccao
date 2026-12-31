@@ -51,6 +51,7 @@ async function testar(env) {
       rodar("Regras do protótipo e banco", ["--test", "testes/regras.test.js", "testes/banco.test.js"], env),
       rodar("Uso do aplicativo", ["testes/app.js"], env),
       rodar("Uso sem conta", ["testes/exemplo.js"], env),
+      rodar("Pedidos, teste grátis e pagamento", ["testes/clientes.js"], env),
       rodar("Uso do protótipo", ["testes/fluxo.js"], env),
     ]);
     resultados.push(await rodar("Aparência", ["testes/visual.js"], env));

@@ -20,10 +20,20 @@ No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos pod
 
 Só entra quem tem convite. O dono convida a equipe em Cadastros, Equipe, e manda o link para a pessoa, que cria a própria senha. O link vale 7 dias e serve uma vez. Ali também dá para tirar e devolver o acesso.
 
-Para uma confecção nova, crie o convite do dono no editor de SQL do Supabase e mande o endereço `https://alinhavo-confeccao.vercel.app/#convite/` seguido do código:
+## Clientes e pagamento
+
+1. A confecção interessada toca em "Pedir acesso" e preenche o formulário ou chama no WhatsApp.
+2. A administração abre Clientes, no rodapé, toca em "Liberar teste" e manda o convite. O teste tem 14 dias, com tudo funcionando.
+3. Nos últimos 5 dias, o dono vê o aviso e a chave Pix.
+4. Quando o Pix cai, a administração registra o pagamento, que soma os meses ao tempo que resta. O último pagamento pode ser desfeito.
+5. Sem pagamento, a confecção só consulta. Nada é apagado.
+
+O WhatsApp, a chave Pix e o valor por mês ficam em Clientes, Dados de cobrança. A administração vê o contato e o vencimento de cada confecção, não as remessas dela. Uma confecção sem vencimento nunca é cortada.
+
+Para dar acesso à administração, rode no editor de SQL do Supabase:
 
 ```sql
-select public.convidar_dono('Nome do dono');
+select public.tornar_administrador(id) from auth.users where email = 'email-da-pessoa';
 ```
 
 O bloqueio fica no banco: sem convite válido, nenhuma conta é criada, nem pelo painel do Supabase.

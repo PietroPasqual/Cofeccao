@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { ErroServidor, SEM_CONEXAO } from "./erros";
-import { hoje } from "./formato";
+import { dataCurta, diasAte, hoje } from "./formato";
+import { ComoPagar } from "./janelas";
 import { useAtalhos } from "./atalhos";
 import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
 import type { Lembranca } from "./base";
 import { idDe, irParaParte, nivel, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
+import { Clientes } from "./telas/Clientes";
 import { Detalhe } from "./telas/Detalhe";
 import { CriarEmpresa, Entrar, NovaSenha, SemAcesso } from "./telas/Entrar";
 import { Equipe } from "./telas/Equipe";
@@ -47,7 +49,7 @@ function Exemplo() {
     api.usarExemplo().then(() => setPronto(true), () => setErro(SEM_CONEXAO));
   }, []);
   if (!pronto) return <main className="largura conteudo"><Carregando erro={erro} tentar={() => location.reload()} /></main>;
-  return <Painel usuario="exemplo" membro={{ empresa_id: "exemplo", papel: "dono" }} exemplo />;
+  return <Painel usuario="exemplo" membro={{ empresa_id: "exemplo", papel: "dono", acesso_ate: null }} exemplo />;
 }
 
 function Real() {
@@ -75,13 +77,14 @@ function Real() {
     return () => data.subscription.unsubscribe();
   }, []);
   if (usuario === undefined || presa) return <main className="largura conteudo"><Carregando erro={presa ? SEM_CONEXAO : undefined} tentar={() => location.reload()} /></main>;
-  if (!usuario) return <Entrar key={convite} linkRuim={linkRuim} convite={convite} />;
+  if (!usuario) return <Entrar key={convite} linkRuim={linkRuim} convite={convite} pedir={PARAMETROS.has("pedir")} />;
   return trocandoSenha ? <NovaSenha pronto={() => setTrocandoSenha(false)} /> : <Conta key={usuario} usuario={usuario} />;
 }
 
 function Conta({ usuario }: { usuario: string }) {
   const [membro, setMembro] = useState<api.Membro | null | undefined>(undefined);
   const [podeAbrir, setPodeAbrir] = useState(false);
+  const [novos, setNovos] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string>();
   const [erro, setErro] = useState<string>();
   const buscar = useCallback(() => {
@@ -98,6 +101,7 @@ function Conta({ usuario }: { usuario: string }) {
         });
         meu = await api.membro(usuario);
       }
+      setNovos(await api.administracao());
       if (!meu) setPodeAbrir(await api.podeAbrirConfeccao());
       if (convite) history.replaceState(null, "", location.pathname);
       setMembro(meu);
@@ -106,14 +110,26 @@ function Conta({ usuario }: { usuario: string }) {
   }, [usuario]);
   useEffect(buscar, [buscar]);
   if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
-  if (membro) return <Painel usuario={usuario} membro={membro} />;
+  const conferir = () => {
+    if (membro) api.membro(usuario).then((m) => m && setMembro(m), () => undefined);
+    if (novos !== null) api.administracao().then(setNovos, () => undefined);
+  };
+  if (membro || (novos !== null && !podeAbrir)) return <Painel usuario={usuario} membro={membro ?? SEM_CONFECCAO} novos={novos} conferir={conferir} />;
   return podeAbrir ? <CriarEmpresa pronto={buscar} /> : <SemAcesso aviso={aviso} tentar={buscar} />;
 }
 
+const SEM_CONFECCAO: api.Membro = { empresa_id: "", papel: "operador", acesso_ate: null };
+const AVISAR_VENCIMENTO = 5;
 const ESPERA_AVISO = 2500;
 
-function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Membro; exemplo?: boolean }) {
-  const { rota, alturaDe } = useRota();
+function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario: string; membro: api.Membro; novos?: number | null; conferir?: () => void; exemplo?: boolean }) {
+  const { rota: endereco, alturaDe } = useRota();
+  const so = membro.empresa_id === "";
+  const rota = so ? "clientes" : endereco;
+  const faltam = membro.acesso_ate ? diasAte(membro.acesso_ate) : Infinity;
+  const vencido = faltam < 0;
+  const [pagando, setPagando] = useState(false);
+  const comoPagar = useCallback(() => setPagando(true), []);
   const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
   const [aviso, setAviso] = useState("");
@@ -193,21 +209,40 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
     principal.current?.focus({ preventScroll: true });
   }, [rota]);
 
+  const primeiraConferida = useRef(true);
+  useEffect(() => {
+    if (primeiraConferida.current) primeiraConferida.current = false;
+    else if (vencido || novos !== null) conferir?.();
+  }, [versao]);
+
   const id = idDe(rota);
   const [tipo, chave = ""] = rota.split("/");
   const cadastro = /^(faccao|lote)\//.test(rota);
   const equipe = rota === "equipe" && !exemplo && membro.papel === "dono";
-  const atual = id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
+  const clientes = rota === "clientes" && novos !== null;
+  const atual = clientes ? "" : id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
-    <Sessao value={{ usuario, membro, versao, ...sessao }}>
-      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/">Entrar</a></p></div>}
+    <Sessao value={{ usuario, membro, versao, vencido, comoPagar, ...sessao }}>
+      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/?pedir">Pedir acesso</a></p></div>}
+      {!!novos && !clientes && <div className="tarja"><p className="largura"><span>{novos === 1 ? "1 pedido de acesso novo." : `${novos} pedidos de acesso novos.`}</span> <a className="botao" href="#clientes">Ver pedidos</a></p></div>}
       <header className="topo">
         <div className="largura">
           <a className="marca" href="#inicio"><Marca />Alinhavo</a>
-          <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>
+          {!so && <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>}
         </div>
       </header>
       <main ref={principal} tabIndex={-1}>
+        {vencido ? (
+          <div className="largura atraso">
+            <p><Icone nome="alerta" />O acesso venceu em {dataCurta(membro.acesso_ate!)}. Dá para consultar, mas não lançar.</p>
+            <button type="button" onClick={comoPagar}>Como pagar</button>
+          </div>
+        ) : faltam <= AVISAR_VENCIMENTO && membro.papel === "dono" && (
+          <div className="largura vencendo">
+            <p>{faltam === 0 ? "Seu acesso vence hoje." : `Seu acesso vai até ${dataCurta(membro.acesso_ate!)}.`}</p>
+            <button type="button" onClick={comoPagar}>Como pagar</button>
+          </div>
+        )}
         {velhos.length > 0 && (
           <div className="largura atraso" role="alert">
             <p><Icone nome="alerta" />Não deu para atualizar. Os números podem estar antigos.</p>
@@ -215,12 +250,14 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
           </div>
         )}
         <Protecao rota={rota}>
-          {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+          {clientes ? <Clientes so={so} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
       <footer className="rodape largura">{exemplo ? <a className="botao" href="/">Sair do teste</a> : <button type="button" onClick={() => void api.sair()}>Sair da conta</button>}
+        {novos !== null && !so && <a className="botao" href="#clientes">Clientes</a>}
         <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
       </footer>
+      {pagando && <ComoPagar fechar={() => setPagando(false)} />}
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>
   );

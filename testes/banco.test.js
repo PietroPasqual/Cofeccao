@@ -44,12 +44,15 @@ async function conta(nome, convite) {
   return { token: r.access_token, id: r.user.id };
 }
 
-let a, b, op, empresa, empresaB;
+let a, b, op, adm, empresa, empresaB;
 before(async () => {
   [a, b] = await Promise.all(["a", "b"].map((nome) => conta(nome)));
   empresa = await certo(rpc(a.token, "criar_empresa", { p_nome: "Confecção A" }));
   empresaB = await certo(rpc(b.token, "criar_empresa", { p_nome: "Confecção B" }));
   op = await conta("op", await convidar("Operador"));
+  adm = await conta("adm");
+  await certo(pedir("servico", "DELETE", `/rest/v1/pedidos?criado_em=lt.${new Date(Date.now() - 300_000).toISOString()}`));
+  await certo(rpc("servico", "tornar_administrador", { p_user_id: adm.id }));
 });
 
 const dia = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -300,7 +303,7 @@ test("sem convite não dá para criar conta", async () => {
 
 test("quem entra pelo convite já cai na confecção certa, como operador", async () => {
   const codigo = await convidar("Wellisom");
-  assert.deepEqual(await certo(rpc(null, "ver_convite", { p_codigo: codigo })), { nome: "Wellisom", confeccao: "Confecção A" });
+  assert.deepEqual(await certo(rpc(null, "ver_convite", { p_codigo: codigo })), { nome: "Wellisom", dono: false, confeccao: "Confecção A" });
   const w = await conta("w", codigo);
   assert.deepEqual((await ler(w.token, "membros?select=empresa_id,papel")).filter((m) => m.papel === "operador").every((m) => m.empresa_id === empresa), true);
   assert.deepEqual((await ler(w.token, "empresas")).map((e) => e.id), [empresa]);
@@ -365,6 +368,119 @@ test("quem já tem conta usa o convite depois de entrar, e sem convite não abre
   assert.deepEqual((await ler(c.token, "empresas")).map((e) => e.id), [empresa]);
   await recusa(rpc(op.token, "usar_convite", { p_codigo: await convidar("De novo") }), /já faz parte/);
   await recusa(rpc(c.token, "usar_convite", { p_codigo: randomUUID() }), /já faz parte|não vale/);
+});
+
+const pedido = (extra = {}, token = null) =>
+  rpc(token, "pedir_acesso", { p_nome: "Ana", p_confeccao: "Ateliê da Ana", p_whatsapp: `(11) 9${String(Math.random()).slice(2, 10)}`, p_chave: randomUUID(), ...extra });
+async function clienteNovo(nome = `Ateliê ${randomUUID()}`) {
+  await certo(pedido({ p_confeccao: nome }));
+  const [p] = (await certo(rpc(adm.token, "pedidos_abertos"))).filter((x) => x.confeccao === nome);
+  const c = await conta("cliente", await certo(rpc(adm.token, "aprovar_pedido", { p_pedido_id: p.id })));
+  const [e] = await ler(c.token, "empresas?select=id,nome,acesso_ate");
+  return { ...c, empresa: e, pedido: p };
+}
+const vencer = (id, dias = -1) => certo(rpc(adm.token, "mudar_vencimento", { p_empresa_id: id, p_ate: diaSP(dias) }));
+const diaSP = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + n * 86_400_000));
+const pagar = (id, extra = {}, token = adm.token) => rpc(token, "registrar_pagamento", { p_empresa_id: id, p_valor_centavos: 9900, p_meses: 1, p_chave: randomUUID(), ...extra });
+const clientes = async (id) => (await certo(rpc(adm.token, "clientes"))).find((c) => c.id === id);
+
+test("pedido aprovado vira confecção com 14 dias de teste", async () => {
+  const c = await clienteNovo("Ateliê do Teste");
+  assert.deepEqual([c.empresa.nome, c.empresa.acesso_ate], ["Ateliê do Teste", diaSP(14)]);
+  assert.deepEqual((await ler(c.token, "membros?select=papel")).map((m) => m.papel), ["dono"]);
+  const x = await clientes(c.empresa.id);
+  assert.deepEqual([x.nome, x.dono, x.acesso_ate, x.pagou], ["Ateliê do Teste", "Ana", diaSP(14), false]);
+  assert.match(x.whatsapp, /^119\d{8}$/);
+  assert.ok(!(await certo(rpc(adm.token, "pedidos_abertos"))).some((p) => p.id === c.pedido.id));
+  await recusa(rpc(adm.token, "aprovar_pedido", { p_pedido_id: c.pedido.id }), /já virou cliente/);
+});
+
+test("pedido confere os campos e não repete", async () => {
+  for (const [extra, campo] of [[{ p_nome: " " }, "nome"], [{ p_confeccao: "" }, "confeccao"], [{ p_whatsapp: "123" }, "whatsapp"], [{ p_whatsapp: null }, "whatsapp"]])
+    assert.equal((await recusa(pedido(extra))).hint, campo);
+  const p_whatsapp = "+55 (21) 98888-7777";
+  await Promise.all(Array.from({ length: 4 }, () => certo(pedido({ p_whatsapp }))));
+  const iguais = (await certo(rpc(adm.token, "pedidos_abertos"))).filter((p) => p.whatsapp === "21988887777");
+  assert.equal(iguais.length, 1);
+  const codigo = await certo(rpc(adm.token, "aprovar_pedido", { p_pedido_id: iguais[0].id }));
+  assert.equal(await certo(rpc(adm.token, "aprovar_pedido", { p_pedido_id: iguais[0].id })), codigo);
+  await certo(rpc(adm.token, "apagar_pedido", { p_pedido_id: iguais[0].id }));
+  await recusa(cadastrar(codigo));
+});
+
+test("acesso vencido só consulta, e pagar libera na hora", async () => {
+  const c = await clienteNovo();
+  const id = c.empresa.id;
+  const f = await certo(faccao(c.token, id, "Facção"));
+  const l = await certo(novoLote(c.token, id, "Calça", 100));
+  const corpo = { p_faccao_id: f, p_lote_id: l, p_quantidade: 10, p_preco_centavos: 100, p_prazo: dia(5) };
+  const r = await certo(rpc(c.token, "criar_remessa", { ...corpo, p_chave: randomUUID() }));
+  await vencer(id, 0);
+  await certo(voltar(r, 1, 0, randomUUID(), c.token));
+  await vencer(id);
+  assert.equal((await ler(c.token, "remessas_resumo")).length, 1);
+  for (const tentativa of [
+    faccao(c.token, id, "Outra"),
+    novoLote(c.token, id, "Outro", 1),
+    rpc(c.token, "criar_remessa", { ...corpo, p_chave: randomUUID() }),
+    voltar(r, 1, 0, randomUUID(), c.token),
+    mudarPrazo(r, dia(9), c.token),
+    rpc(c.token, "encerrar_remessa", { p_remessa_id: r }),
+    pedir(c.token, "PATCH", `/rest/v1/faccoes?id=eq.${f}`, { nome: "Nova" }),
+    rpc(c.token, "convidar_pessoa", { p_empresa_id: id, p_nome: "X", p_chave: randomUUID() }),
+  ]) await recusa(tentativa, /acesso da sua confecção venceu/);
+  assert.equal(await certo(pagar(id)), (await clientes(id)).acesso_ate);
+  assert.ok((await clientes(id)).acesso_ate > diaSP(26));
+  await certo(voltar(r, 1, 0, randomUUID(), c.token));
+});
+
+test("pagamento soma ao tempo que resta, não repete e pode ser desfeito", async () => {
+  const { empresa: e } = await clienteNovo();
+  const p_chave = randomUUID();
+  const datas = await Promise.all(Array.from({ length: 4 }, () => certo(pagar(e.id, { p_chave }))));
+  assert.equal(new Set(datas).size, 1);
+  assert.ok(datas[0] > diaSP(14 + 27) && datas[0] <= diaSP(14 + 31));
+  const c = await clientes(e.id);
+  assert.deepEqual([c.pagou, c.ultimo_valor], [true, 9900]);
+  await certo(rpc(adm.token, "desfazer_pagamento", { p_pagamento_id: c.ultimo_id }));
+  const depois = await clientes(e.id);
+  assert.deepEqual([depois.acesso_ate, depois.pagou], [diaSP(14), false]);
+  await recusa(rpc(adm.token, "desfazer_pagamento", { p_pagamento_id: c.ultimo_id }), /já foi desfeito/);
+  assert.equal((await recusa(pagar(e.id, { p_valor_centavos: 0 }))).hint, "valor");
+  assert.equal((await recusa(pagar(e.id, { p_meses: 13 }))).hint, "meses");
+});
+
+test("confecção sem data de vencimento continua liberada", async () => {
+  assert.equal((await ler(a.token, "empresas?select=acesso_ate"))[0].acesso_ate, diaSP(14));
+  await certo(rpc(adm.token, "mudar_vencimento", { p_empresa_id: empresa, p_ate: null }));
+  assert.equal((await clientes(empresa)).acesso_ate, null);
+  await certo(faccao(a.token, empresa, `Livre ${randomUUID()}`));
+});
+
+test("só a administração vê clientes, pedidos e recebe pagamento", async () => {
+  const id = randomUUID();
+  for (const [nome, corpo] of [
+    ["clientes", {}], ["pedidos_abertos", {}], ["aprovar_pedido", { p_pedido_id: id }], ["apagar_pedido", { p_pedido_id: id }],
+    ["registrar_pagamento", { p_empresa_id: empresa, p_valor_centavos: 1, p_meses: 1, p_chave: id }], ["desfazer_pagamento", { p_pagamento_id: id }],
+    ["mudar_vencimento", { p_empresa_id: empresa, p_ate: "2099-01-01" }], ["salvar_cobranca", { p_whatsapp: "", p_pix: "x", p_valor_centavos: 1 }],
+  ]) {
+    await recusa(rpc(a.token, nome, corpo), /Só a administração/);
+    await recusa(rpc(null, nome, corpo), /permission denied/);
+  }
+  assert.equal(await certo(rpc(a.token, "administracao")), null);
+  assert.equal(typeof (await certo(rpc(adm.token, "administracao"))), "number");
+  await recusa(pedir(a.token, "PATCH", `/rest/v1/empresas?id=eq.${empresa}`, { acesso_ate: "2099-01-01" }), /permission denied/);
+  for (const tabela of ["administradores", "pedidos", "pagamentos", "cobranca"])
+    for (const token of [a.token, null]) await recusa(pedir(token, "GET", `/rest/v1/${tabela}`), /permission denied/);
+  assert.deepEqual(await ler(adm.token, "remessas_resumo"), []);
+});
+
+test("quem visita vê só o WhatsApp, e o cliente vê como pagar", async () => {
+  await certo(rpc(adm.token, "salvar_cobranca", { p_whatsapp: "(11) 97777-6666", p_pix: "pix@exemplo.test", p_valor_centavos: 9900 }));
+  assert.equal(await certo(rpc(null, "whatsapp_de_contato")), "11977776666");
+  assert.deepEqual(await certo(rpc(a.token, "como_pagar")), { whatsapp: "11977776666", pix: "pix@exemplo.test", valor_centavos: 9900 });
+  await recusa(rpc(null, "como_pagar"), /permission denied/);
+  assert.equal((await recusa(rpc(adm.token, "salvar_cobranca", { p_whatsapp: "12", p_pix: "", p_valor_centavos: null }))).hint, "whatsapp");
 });
 
 test("ninguém lê os convites direto na tabela", async () => {

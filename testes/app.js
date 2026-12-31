@@ -62,7 +62,7 @@ async function conviteDeDono() {
       await p.goto(ENDERECO);
       await botao("Entrar").waitFor();
       assert.equal(await p.getByRole("button", { name: "Criar conta" }).count(), 0);
-      await ver("Peça um convite ao dono da confecção");
+      await ver("Ainda não tem acesso?");
       await p.goto(`${ENDERECO}/#convite/${randomUUID()}`);
       await p.reload();
       await ver("Este convite não vale mais");

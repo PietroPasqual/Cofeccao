@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import * as api from "../api";
 import { Barra, Campo, Carregando, Formulario, Marca, useTitulo } from "../base";
 import { ErroCampo } from "../erros";
+import { whatsapp } from "../formato";
 
-type Modo = "entrar" | "criar" | "link";
+type Modo = "entrar" | "criar" | "link" | "pedir";
 const TEXTOS: Record<Modo, [string, string]> = {
   entrar: ["Entrar", "Entrar"],
   criar: ["Crie seu acesso", "Criar meu acesso"],
   link: ["Criar uma senha nova", "Enviar link"],
+  pedir: ["Peça seu acesso", "Pedir acesso"],
 };
 
 const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) => (
@@ -33,10 +35,8 @@ const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) 
   </main>
 );
 
-type Convidado = { nome: string; confeccao: string | null };
-
-export function Entrar({ linkRuim, convite }: { linkRuim: boolean; convite: string | null }) {
-  const [convidado, setConvidado] = useState<Convidado | null>();
+export function Entrar({ linkRuim, convite, pedir }: { linkRuim: boolean; convite: string | null; pedir: boolean }) {
+  const [convidado, setConvidado] = useState<api.Convidado | null>();
   const [erro, setErro] = useState<string>();
   const buscar = () => {
     setErro(undefined);
@@ -44,12 +44,41 @@ export function Entrar({ linkRuim, convite }: { linkRuim: boolean; convite: stri
   };
   useEffect(buscar, [convite]);
   if (convite && convidado === undefined) return <Porta><Carregando erro={erro} tentar={buscar} /></Porta>;
-  return <Acesso linkRuim={linkRuim} convite={convidado ? convite : null} convidado={convidado ?? null} conviteRuim={!!convite && !convidado} />;
+  return <Acesso pedir={pedir} linkRuim={linkRuim} convite={convidado ? convite : null} convidado={convidado ?? null} conviteRuim={!!convite && !convidado} />;
 }
 
-function Acesso({ linkRuim, convite, convidado, conviteRuim }: { linkRuim: boolean; convite: string | null; convidado: Convidado | null; conviteRuim: boolean }) {
+const Boasvindas = ({ nome, dono, confeccao }: api.Convidado) => dono
+  ? <p>{nome}, seu acesso ao Alinhavo está liberado{confeccao && <> para <strong>{confeccao}</strong></>}. São 14 dias grátis, com tudo funcionando.</p>
+  : <p>{nome}, este é o seu convite para a equipe de <strong>{confeccao}</strong>.</p>;
+
+function Pedir({ enviado }: { enviado: (texto: string) => void }) {
+  const [contato, setContato] = useState<string | null>(null);
+  useEffect(() => {
+    api.whatsappDeContato().then(setContato, () => undefined);
+  }, []);
+  return (
+    <section className="bloco">
+      <h2>Peça seu acesso</h2>
+      <p>São 14 dias grátis, com tudo funcionando. Depois, o pagamento é por mês, no Pix.</p>
+      <Formulario botao="Pedir acesso" enviar={async (d, chave) => {
+        if (!d("nome")) throw new ErroCampo("Digite seu nome.", "nome");
+        if (!d("confeccao")) throw new ErroCampo("Digite o nome da confecção.", "confeccao");
+        await api.pedirAcesso(d("nome"), d("confeccao"), d("whatsapp"), chave);
+        enviado("Pedido enviado. Vamos chamar você no WhatsApp com o link para entrar.");
+      }}>
+        <Campo nome="nome" rotulo="Seu nome" autoComplete="name" maxLength={80} />
+        <Campo nome="confeccao" rotulo="Nome da confecção" autoComplete="organization" maxLength={80} />
+        <Campo nome="whatsapp" rotulo="WhatsApp" type="tel" autoComplete="tel-national" maxLength={40} ajuda="Com DDD. Usamos só para falar do seu acesso." />
+      </Formulario>
+      {contato && <a className="botao" href={whatsapp(contato, "Olá! Quero testar o Alinhavo na minha confecção.")} target="_blank" rel="noreferrer">Prefiro falar no WhatsApp</a>}
+      <p className="suave">Sua confecção já usa o Alinhavo? Peça o convite ao dono.</p>
+    </section>
+  );
+}
+
+function Acesso({ pedir, linkRuim, convite, convidado, conviteRuim }: { pedir: boolean; linkRuim: boolean; convite: string | null; convidado: api.Convidado | null; conviteRuim: boolean }) {
   const email = useRef("");
-  const [modo, setModo] = useState<Modo>(convite ? "criar" : "entrar");
+  const [modo, setModo] = useState<Modo>(convite ? "criar" : pedir && !conviteRuim ? "pedir" : "entrar");
   const [enviado, setEnviado] = useState("");
   const [titulo, botao] = TEXTOS[modo];
   useTitulo(titulo);
@@ -60,10 +89,10 @@ function Acesso({ linkRuim, convite, convidado, conviteRuim }: { linkRuim: boole
   return (
     <Porta testar={!convite}>
       {conviteRuim && <p className="erro" role="alert">{api.CONVITE_RUIM}</p>}
-      {convidado && <p>{convidado.nome}, este é o seu convite {convidado.confeccao ? <>para a equipe de <strong>{convidado.confeccao}</strong></> : "para usar o Alinhavo"}.</p>}
+      {convidado && <Boasvindas {...convidado} />}
       {linkRuim && !enviado && <p className="erro" role="alert">Este link venceu ou foi aberto em outro aparelho. Entre com sua senha ou peça outro em Esqueci a senha.</p>}
       {enviado ? <div className="vazio" role="status"><p>{enviado}</p></div> : (
-        <section className="bloco">
+        modo === "pedir" ? <Pedir enviado={setEnviado} /> : <section className="bloco">
           <h2>{titulo}</h2>
           <Formulario key={modo} botao={botao} aoDigitar={(d) => (email.current = d("email"))} enviar={async (d) => {
             const endereco = d("email");
@@ -85,9 +114,9 @@ function Acesso({ linkRuim, convite, convidado, conviteRuim }: { linkRuim: boole
       <div className="acoes">
         {modo !== "entrar" && <button type="button" onClick={trocar("entrar")}>Já tenho conta</button>}
         {convite && modo !== "criar" && <button type="button" onClick={trocar("criar")}>Criar meu acesso</button>}
-        {modo !== "link" && <button type="button" onClick={trocar("link")}>Esqueci a senha</button>}
+        {modo !== "link" && modo !== "pedir" && <button type="button" onClick={trocar("link")}>Esqueci a senha</button>}
       </div>
-      {!convite && <p className="suave">Ainda não tem acesso? Peça um convite ao dono da confecção.</p>}
+      {!convite && modo === "entrar" && <div className="bloco novo"><h2>Ainda não tem acesso?</h2><p>Teste por 14 dias grátis, com tudo funcionando.</p><button type="button" onClick={trocar("pedir")}>Pedir acesso</button></div>}
     </Porta>
   );
 }

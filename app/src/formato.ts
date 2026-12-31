@@ -33,6 +33,8 @@ export const somarDias = (data: string, dias: number) => new Date(Date.parse(dat
 export const fimDaPrevisao = () => somarDias(hoje(), 7);
 export const previstoCentavos = (lista: { valor_centavos: number; pendentes: number; preco_centavos: number }[]) =>
   lista.reduce((t, r) => t + r.valor_centavos + r.pendentes * r.preco_centavos, 0);
+export const telefone = (n: string) => n.replace(/^(\d\d)(\d{4,5})(\d{4})$/, "($1) $2-$3");
+export const whatsapp = (n: string, texto: string) => `https://wa.me/55${n}?text=${encodeURIComponent(texto)}`;
 export const diaMes = (data: string) => data.split("-").reverse().slice(0, 2).join("/");
 export const dataCurta = (data: string) =>
   data.split("-").reverse().slice(0, data.slice(0, 4) === hoje().slice(0, 4) ? 2 : 3).join("/");

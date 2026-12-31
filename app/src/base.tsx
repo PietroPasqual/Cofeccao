@@ -12,6 +12,8 @@ export interface Lembranca { dados: unknown; versao: number; em: number }
 export interface Contexto {
   usuario: string;
   membro: Membro;
+  vencido: boolean;
+  comoPagar: () => void;
   versao: number;
   mudou: (aviso?: string) => void;
   avisar: (texto: string) => void;
@@ -303,7 +305,21 @@ document.addEventListener(
   true,
 );
 
-export function Janela({ titulo, fechar, children, ...form }: { titulo: string; fechar: () => void } & PropsFormulario) {
+type PropsJanela = { titulo: string; fechar: () => void } & PropsFormulario;
+
+export function Janela({ livre, ...props }: PropsJanela & { livre?: boolean }) {
+  const { vencido, comoPagar } = useSessao();
+  const barrada = vencido && !livre;
+  const { fechar } = props;
+  useEffect(() => {
+    if (!barrada) return;
+    fechar();
+    comoPagar();
+  }, [barrada]);
+  return barrada ? null : <JanelaAberta {...props} />;
+}
+
+function JanelaAberta({ titulo, fechar, children, ...form }: PropsJanela) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [enviando, setEnviando] = useState(false);

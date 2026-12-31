@@ -201,6 +201,9 @@ h3 a:hover, .itens a:hover { color: var(--texto); }
 .fio li + li { border-top: 1px solid var(--linha); }
 .atraso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; color: var(--atraso); font-weight: 600; }
 .atraso p { display: flex; gap: 10px; }
+.vencendo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 12px; border-bottom: 1px solid var(--linha); }
+.vencido { color: var(--atraso); font-weight: 600; }
+.novo { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--linha); justify-items: start; }
 .vazio.falha { border-color: var(--atraso); }
 .falha p { display: flex; gap: 10px; }
 .falha svg { color: var(--atraso); margin-top: 2px; }
@@ -332,7 +335,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
 .fichas .acoes button { flex: 1 1 auto; }
 .fichas .acoes .principal { flex-basis: 100%; }
 @media (max-width: 639px) {
-  .conteudo .acoes button { flex: 1 1 auto; }
+  .conteudo .acoes :is(button, .botao) { flex: 1 1 auto; }
 }
 @media (max-width: 899px) {
   .fora { display: none; }

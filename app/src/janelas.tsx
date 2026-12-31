@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
-import { Barra, Campo, Escolha, Janela, useSessao } from "./base";
+import { Barra, Campo, Carregando, Escolha, Janela, useDados, useSessao } from "./base";
 import { ErroCampo, ErroServidor } from "./erros";
-import { boas, conferirPrazo, diasAte, faltantes, hoje, lerInteiro, lerPreco, numero, pecas, reais, somarDias } from "./formato";
+import { boas, conferirPrazo, dataCurta, diasAte, faltantes, hoje, lerInteiro, lerPreco, numero, pecas, reais, somarDias, telefone, whatsapp } from "./formato";
 
 interface Fechar { fechar: () => void }
 
@@ -357,20 +357,27 @@ export function Convidar({ fechar, pronto }: Fechar & { pronto: (convite: api.Co
   );
 }
 
-export function LinkDoConvite({ fechar, codigo, nome }: Fechar & api.Convite) {
+export function LinkDoConvite({ fechar, codigo, nome, dono }: Fechar & api.Convite & { dono?: string }) {
   const { avisar } = useSessao();
   const link = api.linkDoConvite(codigo);
+  const texto = dono
+    ? `Olá, ${nome}! Seu acesso ao Alinhavo está liberado: 14 dias grátis, com tudo funcionando. Abra o link e crie sua senha: ${link}`
+    : `${nome}, este é o seu convite para o Alinhavo. Abra o link e crie sua senha: ${link}`;
   return (
-    <Janela titulo={`Convite de ${nome}`} botao="Copiar convite" fechar={fechar} enviar={async () => {
+    <Janela livre={!!dono} titulo={`Convite de ${nome}`} botao={dono ? "Mandar no WhatsApp" : "Copiar convite"} outro={dono && "Copiar convite"} fechar={fechar} enviar={async (_, __, copiar) => {
+      if (dono && !copiar) {
+        window.open(whatsapp(dono, texto), "_blank", "noopener");
+        return fechar();
+      }
       try {
-        await navigator.clipboard.writeText(`${nome}, este é o seu convite para o Alinhavo. Abra o link e crie sua senha: ${link}`);
+        await navigator.clipboard.writeText(texto);
       } catch {
         throw new ErroCampo("Não deu para copiar. Segure o dedo no link e copie.", "link");
       }
       fechar();
       avisar("Convite copiado. Agora cole na conversa com a pessoa.");
     }}>
-      <p>Copie e mande só para {nome}, pelo WhatsApp. O link vale por 7 dias e serve uma vez.</p>
+      <p>{dono ? `Mande só para ${nome}.` : `Copie e mande só para ${nome}, pelo WhatsApp.`} O link vale por 7 dias e serve uma vez.</p>
       <Campo nome="link" rotulo="Link do convite" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
     </Janela>
   );
@@ -379,7 +386,7 @@ export function LinkDoConvite({ fechar, codigo, nome }: Fechar & api.Convite) {
 export function CancelarConvite({ fechar, codigo, nome }: Fechar & api.Convite) {
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Cancelar convite" botao="Cancelar convite" perigo fechar={fechar} enviar={async () => {
+    <Janela livre titulo="Cancelar convite" botao="Cancelar convite" perigo fechar={fechar} enviar={async () => {
       await api.cancelarConvite(codigo);
       fim("Convite cancelado");
     }}>
@@ -392,11 +399,98 @@ export function TirarAcesso({ fechar, p }: Fechar & { p: api.Pessoa }) {
   const { membro } = useSessao();
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Tirar acesso" botao="Tirar acesso" perigo fechar={fechar} enviar={async () => {
+    <Janela livre titulo="Tirar acesso" botao="Tirar acesso" perigo fechar={fechar} enviar={async () => {
       await api.mudarAcesso(membro.empresa_id, p.id!, false);
       fim("Acesso tirado");
     }}>
       <p>{p.nome ?? p.email} deixa de ver e lançar qualquer coisa. O que já foi lançado continua, e você pode devolver o acesso depois.</p>
+    </Janela>
+  );
+}
+
+export function ComoPagar({ fechar }: Fechar) {
+  const { membro, vencido } = useSessao();
+  const { dados, erro, tentar } = useDados(api.comoPagar, "como-pagar");
+  const contato = dados?.whatsapp;
+  return (
+    <Janela livre titulo={vencido ? "O acesso venceu" : "Como pagar"} botao={contato ? "Falar no WhatsApp" : "Entendi"} fechar={fechar} enviar={async () => {
+      if (contato) window.open(whatsapp(contato, "Olá! Quero pagar o acesso da minha confecção ao Alinhavo."), "_blank", "noopener");
+      fechar();
+    }}>
+      {vencido && <p>Venceu em {dataCurta(membro.acesso_ate!)}. Tudo o que você lançou está guardado e dá para consultar. Para lançar de novo, é só pagar.</p>}
+      {!dados ? <Carregando erro={erro} tentar={tentar} /> : <>
+        {dados.valor_centavos && <p>Valor: <strong>{reais(dados.valor_centavos)} por mês</strong></p>}
+        {dados.pix && <Campo nome="pix" rotulo="Chave Pix" readOnly value={dados.pix} onFocus={(e) => e.currentTarget.select()} />}
+        <p>{contato ? "Depois de pagar, mande o comprovante no WhatsApp. A liberação é feita por uma pessoa." : "Fale com quem liberou seu acesso para pagar."}</p>
+      </>}
+    </Janela>
+  );
+}
+
+export function RegistrarPagamento({ fechar, c, valor }: Fechar & { c: api.Cliente; valor: number | null }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Registrar pagamento" botao="Liberar acesso" fechar={fechar} enviar={async (d, chave) => {
+      const centavos = lerPreco(d("valor"), "valor");
+      const ate = await api.registrarPagamento(c.id, centavos, lerInteiro(d("meses"), "meses"), chave);
+      fim(`Acesso liberado até ${dataCurta(ate)}`);
+    }}>
+      <p>Confira no banco se o Pix de <strong>{c.nome}</strong> caiu antes de liberar.</p>
+      <Campo nome="valor" rotulo="Valor recebido" inputMode="decimal" defaultValue={valor ? reais(valor).slice(3) : ""} />
+      <Campo nome="meses" rotulo="Quantos meses" {...contar} defaultValue="1" ajuda="Soma ao tempo que ainda resta." />
+    </Janela>
+  );
+}
+
+export function DesfazerPagamento({ fechar, c }: Fechar & { c: api.Cliente }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Desfazer pagamento" botao="Desfazer pagamento" perigo fechar={fechar} enviar={async () => {
+      await api.desfazerPagamento(c.ultimo_id!);
+      fim("Pagamento desfeito");
+    }}>
+      <p><strong>{c.nome}: {reais(c.ultimo_valor!)}</strong></p>
+      <p>O vencimento volta para a data de antes. Se ela já passou, a confecção fica só com consulta.</p>
+    </Janela>
+  );
+}
+
+export function MudarVencimento({ fechar, c }: Fechar & { c: api.Cliente }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Mudar vencimento" botao="Salvar data" outro="Deixar sem vencimento" fechar={fechar} enviar={async (d, _, sem) => {
+      if (!sem && !d("ate")) throw new ErroCampo("Escolha a data.", "ate");
+      await api.mudarVencimento(c.id, sem ? null : d("ate"));
+      fim("Vencimento mudado");
+    }}>
+      <p>Use para dar mais dias de teste ou cortar o acesso de <strong>{c.nome}</strong> sem registrar pagamento.</p>
+      <Campo nome="ate" rotulo="Liberado até" type="date" defaultValue={c.acesso_ate ?? ""} ajuda="Para cortar agora, escolha a data de ontem." />
+    </Janela>
+  );
+}
+
+export function ApagarPedido({ fechar, p }: Fechar & { p: api.Pedido }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Apagar pedido" botao="Apagar pedido" perigo fechar={fechar} enviar={async () => {
+      await api.apagarPedido(p.id);
+      fim("Pedido apagado");
+    }}>
+      <p>O pedido de <strong>{p.confeccao}</strong> some da lista{p.convite ? " e o convite para de funcionar" : ""}.</p>
+    </Janela>
+  );
+}
+
+export function Cobranca({ fechar, como }: Fechar & { como: api.ComoPagar }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Dados de cobrança" botao="Salvar" fechar={fechar} enviar={async (d) => {
+      await api.salvarCobranca(d("whatsapp"), d("pix"), d("valor") ? lerPreco(d("valor"), "valor") : null);
+      fim("Dados de cobrança salvos");
+    }}>
+      <Campo nome="whatsapp" rotulo="WhatsApp de vocês" inputMode="tel" maxLength={40} defaultValue={como.whatsapp ? telefone(como.whatsapp) : ""} ajuda="Com DDD. Aparece no site para quem quer pedir acesso." />
+      <Campo nome="pix" rotulo="Chave Pix" maxLength={140} defaultValue={como.pix ?? ""} ajuda="Só os clientes veem." />
+      <Campo nome="valor" rotulo="Valor por mês" inputMode="decimal" defaultValue={como.valor_centavos ? reais(como.valor_centavos).slice(3) : ""} />
     </Janela>
   );
 }

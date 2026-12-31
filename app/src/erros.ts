@@ -20,7 +20,7 @@ function mensagem({ message, code }: ErroApi, status: number): string {
   if (code === "P0001") return message.replace("Estorne os retornos", "Desfaça os retornos");
   if (code === "23505") return "Já existe um cadastro igual a este.";
   if (code === "23514") return "Confira os campos: há um valor vazio ou fora do limite.";
-  if (code === "42501") return message.startsWith("Só o dono") ? message : "Não deu para confirmar sua conta. Confira a internet e tente de novo.";
+  if (code === "42501") return /^Só (o dono|a administração)/.test(message) ? message : "Não deu para confirmar sua conta. Confira a internet e tente de novo.";
   if (code?.startsWith("PGRST30")) return "Sua sessão terminou. Entre de novo.";
   return !code && status < 400 ? SEM_CONEXAO : "O sistema não respondeu. Tente de novo em instantes.";
 }

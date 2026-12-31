@@ -27,9 +27,15 @@ export interface Evento { id: number; tipo: string; dados: Record<string, unknow
 export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string }; itens: Remessa[] }
 export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "preco_centavos" | "valor_centavos">;
 export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
-export interface Membro { empresa_id: string; papel: "dono" | "operador" }
+export interface Membro { empresa_id: string; papel: "dono" | "operador"; acesso_ate: string | null }
 export interface Pessoa { id: string | null; nome: string | null; email: string | null; papel: Membro["papel"]; ativo: boolean; convite: string | null; vale_ate: string | null }
 export interface Convite { codigo: string; nome: string }
+export interface Pedido { id: string; nome: string; confeccao: string; whatsapp: string; criado_em: string; convite: string | null; vale_ate: string | null }
+export interface Cliente {
+  id: string; nome: string; dono: string | null; email: string | null; whatsapp: string | null; acesso_ate: string | null;
+  pagou: boolean; ultimo_id: string | null; ultimo_valor: number | null; ultimo_em: string | null;
+}
+export interface ComoPagar { whatsapp: string | null; pix: string | null; valor_centavos: number | null }
 export type Filtro = "abertas" | "atrasadas" | "encerradas" | "todas";
 
 export type Contagens = Record<Filtro, number>;
@@ -57,8 +63,12 @@ async function todas<T>(pedido: () => { range: (de: number, ate: number) => Resp
 
 const resumos = (empresa: string) => supabase.from("remessas_resumo").select().eq("empresa_id", empresa);
 
-export const membro = async (usuario: string) =>
-  (await certo<Membro[]>(supabase.from("membros").select("empresa_id,papel").eq("user_id", usuario).order("empresa_id").limit(1)))[0] ?? null;
+export async function membro(usuario: string): Promise<Membro | null> {
+  const [m] = await certo<(Omit<Membro, "acesso_ate"> & { empresas: Pick<Membro, "acesso_ate"> })[]>(
+    supabase.from("membros").select("empresa_id,papel,empresas(acesso_ate)").eq("user_id", usuario).order("empresa_id").limit(1),
+  );
+  return m ? { empresa_id: m.empresa_id, papel: m.papel, acesso_ate: m.empresas.acesso_ate } : null;
+}
 const previsao = (empresa: string, ate: string) =>
   todas<Previsto>(() => supabase.from("remessas_resumo").select("faccao_id,faccao,pendentes,preco_centavos,valor_centavos").eq("empresa_id", empresa).eq("status", "aberta").lte("prazo", ate).order("prazo").order("id"));
 async function painel(empresa: string, ate: string): Promise<Painel> {
@@ -153,7 +163,22 @@ export const equipe = (empresa: string) => rpc<Pessoa[]>("equipe", { p_empresa_i
 export const convidarPessoa = (empresa: string, nome: string, chave: string) => rpc<string>("convidar_pessoa", { p_empresa_id: empresa, p_nome: nome, p_chave: chave });
 export const cancelarConvite = (codigo: string) => rpc("cancelar_convite", { p_codigo: codigo });
 export const mudarAcesso = (empresa: string, pessoa: string, ativo: boolean) => rpc("mudar_acesso", { p_empresa_id: empresa, p_user_id: pessoa, p_ativo: ativo });
-export const verConvite = (codigo: string) => rpc<{ nome: string; confeccao: string | null } | null>("ver_convite", { p_codigo: codigo });
+export interface Convidado { nome: string; dono: boolean; confeccao: string | null }
+export const pedirAcesso = (nome: string, confeccao: string, whatsapp: string, chave: string) =>
+  rpc("pedir_acesso", { p_nome: nome, p_confeccao: confeccao, p_whatsapp: whatsapp, p_chave: chave });
+export const whatsappDeContato = () => rpc<string | null>("whatsapp_de_contato", {});
+export const comoPagar = () => rpc<ComoPagar>("como_pagar", {});
+export const administracao = () => rpc<number | null>("administracao", {});
+export const pedidosAbertos = () => rpc<Pedido[]>("pedidos_abertos", {});
+export const aprovarPedido = (id: string) => rpc<string>("aprovar_pedido", { p_pedido_id: id });
+export const apagarPedido = (id: string) => rpc("apagar_pedido", { p_pedido_id: id });
+export const clientes = () => rpc<Cliente[]>("clientes", {});
+export const registrarPagamento = (empresa: string, valor: number, meses: number, chave: string) =>
+  rpc<string>("registrar_pagamento", { p_empresa_id: empresa, p_valor_centavos: valor, p_meses: meses, p_chave: chave });
+export const desfazerPagamento = (id: string) => rpc("desfazer_pagamento", { p_pagamento_id: id });
+export const mudarVencimento = (empresa: string, ate: string | null) => rpc("mudar_vencimento", { p_empresa_id: empresa, p_ate: ate });
+export const salvarCobranca = (whatsapp: string, pix: string, valor: number | null) => rpc("salvar_cobranca", { p_whatsapp: whatsapp, p_pix: pix, p_valor_centavos: valor });
+export const verConvite = (codigo: string) => rpc<Convidado | null>("ver_convite", { p_codigo: codigo });
 export const usarConvite = (codigo: string) => rpc("usar_convite", { p_codigo: codigo });
 export const linkDoConvite = (codigo: string) => `${location.origin}/#convite/${codigo}`;
 export const conviteDoLink = () => /^#convite\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
