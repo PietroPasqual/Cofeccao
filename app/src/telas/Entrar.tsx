@@ -15,7 +15,7 @@ const TEXTOS: Record<Modo, [string, string]> = {
 
 const irParaEntrar = () => document.querySelector<HTMLInputElement>(".acesso [name=email]")?.focus();
 
-const Porta = ({ children, pedir }: { children: ReactNode; pedir?: (() => void) | false }) => (
+export const Porta = ({ children, pedir }: { children: ReactNode; pedir?: (() => void) | false }) => (
   <main className={`porta ${pedir ? "vitrine" : ""}`}>
     <div className="apresentacao">
       <div className="linha"><p className="marca"><Marca />LineM</p>{pedir && <button type="button" className="discreto entrada" onClick={irParaEntrar}>Já tenho conta</button>}</div>

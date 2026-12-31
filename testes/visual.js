@@ -3,6 +3,7 @@ const { randomUUID } = require("node:crypto");
 const { mkdirSync } = require("node:fs");
 const { AxeBuilder } = require("@axe-core/playwright");
 const { chromium } = require("playwright");
+const { codigoDe, ligarCelular } = require("./codigo");
 
 const ENDERECO = process.env.APP_URL ?? "http://localhost:5173";
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env;
@@ -38,6 +39,16 @@ async function prepararContas() {
   };
   const adm = await criar("adm", await rpc("convidar_dono", { p_nome: "Administração" }));
   await rpc("tornar_administrador", { p_user_id: adm.id });
+  const novato = await criar("novato", await rpc("convidar_dono", { p_nome: "Novato" }));
+  await rpc("tornar_administrador", { p_user_id: novato.id });
+  Object.assign(adm, await ligarCelular(adm.token));
+  const adms = Object.fromEntries(await Promise.all(TELAS.map(async ({ nome }) => {
+    const um = await criar(`adm-${nome}`, await rpc("convidar_dono", { p_nome: "Administração" }));
+    await rpc("tornar_administrador", { p_user_id: um.id });
+    const { token, chave } = await ligarCelular(um.token, "Ana");
+    await ligarCelular(token, "Wellisom Aparecido dos Santos");
+    return [nome, { ...um, chave }];
+  })));
   const cliente = async (p_confeccao) => {
     const pedido = await rpc("cadastrar_cliente", { p_nome: "Ana Paula", p_confeccao, p_whatsapp: "11966665555", p_email: `ana-${marca}@exemplo.test`, p_chave: randomUUID() }, adm.token);
     return { pedido, convite: await rpc("aprovar_pedido", { p_pedido_id: pedido }, adm.token) };
@@ -52,7 +63,7 @@ async function prepararContas() {
   await convidar("Wellisom");
   await rpc("registrar_pagamento", { p_empresa_id: empresa_id, p_valor_centavos: 9900, p_meses: 1, p_chave: randomUUID() }, adm.token);
   for (const p_user_id of [maria.id, dono.id]) await rpc("pedir_exclusao", { p_empresa_id: empresa_id, p_user_id }, dono.token);
-  return { adm, dono, empresa: empresa_id, confeccao };
+  return { adms, novato, dono, empresa: empresa_id, confeccao };
 }
 
 const medir = (celular) => {
@@ -145,7 +156,16 @@ const medir = (celular) => {
       await conferir("16-comeco", titulo("Nenhuma peça com as facções"));
       await p.goto(`${ENDERECO}/#equipe`);
       await conferir("07-equipe", p.getByRole("heading", { name: "Wellisom" }));
-      await entrar(contas.adm.email);
+      await entrar(contas.novato.email);
+      await conferir("17-ligar-celular", p.getByLabel("De quem é o celular?"));
+      await p.getByLabel("De quem é o celular?").fill(nome);
+      await p.getByRole("button", { name: "Continuar" }).click();
+      await conferir("18-ler-imagem", p.getByLabel("Código de 6 números"));
+      if (!(await p.locator(".qr").evaluate((i) => i.complete && i.naturalWidth > 0))) problemas.push(`${nome}: a imagem do código não abriu`);
+      await entrar(contas.adms[nome].email);
+      await conferir("19-codigo", p.getByLabel("Código de 6 números"));
+      await p.getByLabel("Código de 6 números").fill(codigoDe(contas.adms[nome].chave));
+      await p.getByRole("button", { name: "Entrar", exact: true }).click();
       await titulo("Pedidos").waitFor();
       await conferir("08-pedidos", p.getByRole("button", { name: `Excluir ${contas.confeccao}` }));
       await p.goto(`${ENDERECO}/#confeccoes`);
@@ -155,7 +175,8 @@ const medir = (celular) => {
       await p.goto(`${ENDERECO}/#pessoas`);
       await conferir("11-pessoas", p.getByRole("button", { name: "Excluir João" }).first());
       await p.goto(`${ENDERECO}/#ajustes`);
-      await conferir("12-ajustes", p.getByText("Valor por mês"));
+      await p.getByText("Valor por mês").waitFor();
+      await conferir("12-ajustes", p.getByRole("button", { name: "Desligar celular de Ana" }));
       await contexto.close();
       console.log(`visto  ${nome}`);
     };

@@ -11,6 +11,7 @@ import { Acertos } from "./telas/Acertos";
 import { Administracao } from "./telas/Administracao";
 import { Cadastros } from "./telas/Cadastros";
 import { Detalhe } from "./telas/Detalhe";
+import { Codigo } from "./telas/Codigo";
 import { CriarEmpresa, Entrar, NovaSenha, SemAcesso } from "./telas/Entrar";
 import { Equipe } from "./telas/Equipe";
 import { TelaFaccao, TelaLote } from "./telas/Ligadas";
@@ -86,6 +87,7 @@ function Conta({ usuario }: { usuario: string }) {
   const [membro, setMembro] = useState<api.Membro | null | undefined>(undefined);
   const [podeAbrir, setPodeAbrir] = useState(false);
   const [novos, setNovos] = useState<number | null>(null);
+  const [faltaCodigo, setFaltaCodigo] = useState(false);
   const [aviso, setAviso] = useState<string>();
   const [erro, setErro] = useState<string>();
   const buscar = useCallback(() => {
@@ -93,6 +95,8 @@ function Conta({ usuario }: { usuario: string }) {
     setAviso(undefined);
     const entrar = async () => {
       const pedidos = await api.administracao();
+      setFaltaCodigo(pedidos === "falta o código");
+      if (pedidos === "falta o código") return setMembro(null);
       setNovos(pedidos);
       if (pedidos !== null) return setMembro(null);
       const convite = api.conviteDoLink();
@@ -115,12 +119,14 @@ function Conta({ usuario }: { usuario: string }) {
   if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
   const conferir = () => {
     if (novos !== null) api.administracao().then((n) => {
-      if (n !== null) return setNovos(n);
+      if (typeof n === "number") return setNovos(n);
+      setNovos(null);
       setMembro(undefined);
       buscar();
     }, () => undefined);
     else api.membro(usuario).then((m) => m && setMembro(m), () => undefined);
   };
+  if (faltaCodigo) return <Codigo pronto={buscar} />;
   if (membro || novos !== null) return <Painel usuario={usuario} membro={membro ?? SEM_CONFECCAO} novos={novos} conferir={conferir} />;
   return podeAbrir ? <CriarEmpresa pronto={buscar} /> : <SemAcesso aviso={aviso} tentar={buscar} />;
 }

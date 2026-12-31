@@ -528,6 +528,13 @@ async function conviteDeDono() {
       await q.getByText("Nenhuma remessa aberta.").waitFor();
       await q.getByRole("button", { name: "Trocar senha" }).click();
       await q.getByLabel("Senha nova", { exact: true }).fill("senha-que-escolhi");
+      await q.waitForTimeout(PAUSA);
+      await q.getByRole("button", { name: "Salvar senha" }).click();
+      await q.getByText("Digite sua senha atual.").waitFor();
+      await q.getByLabel("Senha atual", { exact: true }).fill("nao-sei-a-senha");
+      await q.getByRole("button", { name: "Salvar senha" }).click();
+      await q.getByText("Esta não é sua senha atual.").waitFor();
+      await q.getByLabel("Senha atual", { exact: true }).fill("senha-do-joao");
       await q.getByRole("button", { name: "Salvar senha" }).click();
       await q.getByText("Senha trocada").waitFor();
       await botao("Senha nova de João da Silva").click();

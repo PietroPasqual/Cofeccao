@@ -231,7 +231,7 @@ function EscolhaCurta({ nome, rotulo, opcoes, inicial, aoLado }: PropsEscolha) {
   );
 }
 
-type Dados = (campo: string) => string;
+export type Dados = (campo: string) => string;
 export interface PropsFormulario {
   botao: string;
   outro?: string | undefined;

@@ -177,6 +177,15 @@ kbd { padding: 1px 7px; border: 1px solid var(--borda-campo); border-radius: var
 .onde svg { width: 1rem; height: 1rem; stroke-width: 2.5; }
 .ficha > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 14px 16px; }
 .ficha > div + div { border-top: 1px solid var(--linha); }
+.celulares li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 16px; overflow-wrap: anywhere; }
+.celulares button { flex: none; }
+.qr { display: block; width: 240px; height: 240px; padding: 8px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie); }
+.chave { display: block; overflow-wrap: anywhere; user-select: all; }
+.so-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .so-toque { display: none; }
+  .so-mouse { display: block; }
+}
 .ficha dt { color: var(--texto-suave); }
 .ficha dd { font-weight: 600; overflow-wrap: anywhere; }
 h2[id] { scroll-margin-top: 20px; }

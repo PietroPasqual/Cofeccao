@@ -1,6 +1,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
+const { codigoDe, ligarCelular } = require("./codigo");
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env;
 if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY) throw new Error("Defina API_URL, PUBLISHABLE_KEY e SECRET_KEY. Veja o README.");
@@ -53,6 +54,7 @@ before(async () => {
   adm = await conta("adm");
   await certo(pedir("servico", "DELETE", `/rest/v1/pedidos?criado_em=lt.${new Date(Date.now() - 300_000).toISOString()}`));
   await certo(rpc("servico", "tornar_administrador", { p_user_id: adm.id }));
+  Object.assign(adm, await ligarCelular(adm.token));
 });
 
 const dia = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -475,6 +477,37 @@ test("só a administração vê clientes, pedidos e recebe pagamento", async () 
   for (const tabela of ["administradores", "pedidos", "pagamentos", "cobranca", "exclusoes"])
     for (const token of [a.token, null]) await recusa(pedir(token, "GET", `/rest/v1/${tabela}`), /permission denied/);
   assert.deepEqual(await ler(adm.token, "remessas_resumo"), []);
+});
+
+test("a administração só vale com o código do celular", async () => {
+  const senha = "senha-de-teste";
+  const email = await emailDe(adm.id);
+  const auth = (token, metodo, caminho, corpo) => pedir(token, metodo, `/auth/v1/${caminho}`, corpo);
+  const { access_token: soSenha } = await certo(auth(null, "POST", "token?grant_type=password", { email, password: senha }));
+  assert.equal(await certo(rpc(soSenha, "administracao")), -1);
+  await recusa(rpc(soSenha, "clientes"), /Só a administração/);
+  await recusa(rpc(soSenha, "pessoas"), /Só a administração/);
+  await recusa(rpc(soSenha, "excluir_pessoa", { p_user_id: a.id, p_confirmacao: "Confecção A" }), /Só a administração/);
+  await recusa(rpc(soSenha, "nova_senha", { p_user_id: a.id, p_senha: "outra-senha-1" }), /Não dá para trocar/);
+  await recusa(auth(soSenha, "POST", "factors", { factor_type: "totp", friendly_name: "Invasor" }));
+  await recusa(auth(soSenha, "DELETE", `factors/${adm.celular}`));
+  await recusa(auth(soSenha, "PUT", "user", { password: "outra-senha-1", current_password: senha }));
+  await recusa(auth(soSenha, "PUT", "user", { email: "outro@exemplo.test" }));
+  const desafio = await certo(auth(soSenha, "POST", `factors/${adm.celular}/challenge`));
+  const certoAgora = codigoDe(adm.chave);
+  await recusa(auth(soSenha, "POST", `factors/${adm.celular}/verify`, { challenge_id: desafio.id, code: String((Number(certoAgora) + 500_000) % 1_000_000).padStart(6, "0") }));
+  const { access_token: completo } = await certo(auth(soSenha, "POST", `factors/${adm.celular}/verify`, { challenge_id: desafio.id, code: codigoDe(adm.chave) }));
+  assert.ok((await certo(rpc(completo, "administracao"))) >= 0);
+  const comum = await conta("comum");
+  assert.equal(await certo(rpc((await ligarCelular(comum.token)).token, "administracao")), null);
+});
+
+test("trocar a própria senha pede a atual", async () => {
+  const p = await conta("troca");
+  const trocar = (corpo) => pedir(p.token, "PUT", "/auth/v1/user", corpo);
+  await recusa(trocar({ password: "outra-senha-1" }));
+  await recusa(trocar({ password: "outra-senha-1", current_password: "errada-123" }));
+  await certo(trocar({ password: "outra-senha-1", current_password: "senha-de-teste" }));
 });
 
 test("a administração cadastra um cliente sem pedido, uma vez só", async () => {

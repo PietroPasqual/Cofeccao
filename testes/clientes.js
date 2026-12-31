@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { chromium } = require("playwright");
 const AxeBuilder = require("@axe-core/playwright").default;
+const { codigoDe } = require("./codigo");
 
 const ENDERECO = process.env.APP_URL ?? "http://localhost:5173";
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY, CAPTURAS } = process.env;
@@ -89,8 +90,47 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await adm.p.locator("a.remessa", { hasText: qual }).click();
       await adm.p.getByRole("heading", { level: 1, name: qual }).waitFor();
     };
+    const chaves = [];
+    const lerChave = async () => {
+      await adm.p.getByText("Não conseguiu ler a imagem?").click();
+      const chave = (await adm.p.locator(".chave").textContent()).replaceAll(" ", "");
+      assert.match(await adm.p.getByRole("link", { name: "Abrir o app neste celular", includeHidden: true }).getAttribute("href"), new RegExp(`^otpauth://totp/LineM.*secret=${chave}`));
+      chaves.push(chave);
+      return chave;
+    };
+    await passo("a administração liga o celular na primeira vez", adm, async () => {
+      await entrar(adm, emailAdm);
+      await adm.ver("Ligue seu celular à administração");
+      await adm.tocar("Continuar");
+      await adm.ver("Digite de quem é o celular.");
+      await adm.campo("De quem é o celular?").fill("Ana");
+      await adm.tocar("Continuar");
+      const chave = await lerChave();
+      await adm.campo("Código de 6 números").fill("12");
+      await adm.tocar("Confirmar");
+      await adm.ver("Digite os 6 números do código.");
+      await adm.campo("Código de 6 números").fill(String((Number(codigoDe(chave)) + 500_000) % 1_000_000).padStart(6, "0"));
+      await adm.tocar("Confirmar");
+      await adm.ver("Este código não vale.");
+      await adm.campo("Código de 6 números").fill(codigoDe(chave).replace(/^.../, "$& "));
+      await adm.tocar("Confirmar");
+      await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
+    });
+    await passo("na volta, a senha sozinha não abre a administração", adm, async () => {
+      await adm.tocar("Sair da conta");
+      await entrar(adm, emailAdm);
+      await adm.ver("Digite o código do celular");
+      await adm.p.goto(`${ENDERECO}/#confeccoes`);
+      await adm.p.reload();
+      await adm.ver("Digite o código do celular");
+      assert.equal(await adm.p.getByRole("navigation").count(), 0);
+      await adm.tocar("Sair");
+      await adm.p.goto(ENDERECO);
+    });
     await passo("a conta da administração entra na versão dela, sem as telas da confecção", adm, async () => {
       await entrar(adm, emailAdm);
+      await adm.campo("Código de 6 números").fill(codigoDe(chaves[0]));
+      await adm.tocar("Entrar");
       await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
       assert.deepEqual(await adm.p.getByRole("navigation").getByRole("link").evaluateAll((l) => l.map((x) => x.getAttribute("href"))), ["#pedidos", "#confeccoes", "#pessoas", "#ajustes"]);
       await adm.p.goto(`${ENDERECO}/#remessas`);
@@ -342,6 +382,56 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await menu("Confecções");
       await adm.campo("Buscar confecção ou dono").fill(nome);
       await adm.ver(`Nada com “${nome}” aqui.`);
+    });
+    await passo("a administração liga um segundo celular, entra com ele e desliga o primeiro", adm, async () => {
+      await menu("Ajustes");
+      await adm.ver("Ligue um segundo");
+      assert.equal(await adm.p.getByRole("button", { name: /^Desligar/ }).count(), 0);
+      await adm.tocar("Ligar outro celular");
+      await adm.campo("De quem é o celular?").fill("Ana");
+      await adm.tocar("Continuar");
+      await adm.ver("Já existe um celular com esse nome.");
+      await adm.campo("De quem é o celular?").fill("Pedro");
+      await adm.tocar("Continuar");
+      const chave = await lerChave();
+      await adm.campo("Código de 6 números").fill(codigoDe(chave));
+      await adm.tocar("Confirmar");
+      await adm.ver("Celular ligado");
+      await adm.tocar("Sair da conta");
+      await adm.p.goto(ENDERECO);
+      await entrar(adm, emailAdm);
+      await adm.campo("Código de 6 números").fill(codigoDe(chave));
+      await adm.tocar("Entrar");
+      await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
+      await menu("Ajustes");
+      await adm.tocar("Desligar celular de Ana");
+      await confirmar("Desligar");
+      await adm.ver("Celular desligado");
+      await adm.ver("Ligue um segundo");
+    });
+    await passo("duas pessoas entrando juntas: a segunda sabe que precisa entrar de novo", adm, async () => {
+      const outra = await abrir();
+      await entrar(outra, emailAdm);
+      await outra.campo("Código de 6 números").waitFor();
+      await adm.tocar("Sair da conta");
+      await adm.p.goto(ENDERECO);
+      await entrar(adm, emailAdm);
+      await adm.campo("Código de 6 números").fill(codigoDe(chaves[1]));
+      await adm.tocar("Entrar");
+      await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
+      await outra.campo("Código de 6 números").fill(codigoDe(chaves[1]));
+      await outra.tocar("Entrar");
+      await outra.ver("Sua entrada venceu. Toque em Sair e entre de novo.");
+      await outra.tocar("Sair");
+      await outra.campo("Senha").waitFor();
+      await outra.p.context().close();
+    });
+    await passo("a administração troca a senha com a atual", adm, async () => {
+      await adm.tocar("Trocar senha");
+      await adm.campo("Senha atual").fill(senha);
+      await adm.campo("Senha nova").fill("quatro-palavras-bem-longas");
+      await adm.tocar("Salvar senha");
+      await adm.ver("Senha trocada");
     });
     await passo("telas da administração no computador", adm, async () => {
       await adm.p.setViewportSize({ width: 1280, height: 800 });

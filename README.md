@@ -30,7 +30,17 @@ Só entra quem tem acesso criado por dentro. Há três tipos de conta:
 
 Para adicionar alguém, dá para criar o e-mail e a senha na hora ou mandar um convite, em que a pessoa cria a própria senha. O convite vale 7 dias e serve uma vez. Quem não tem e-mail entra com o do dono junto do próprio nome, como `dono+joao@gmail.com`, cada um com a sua senha.
 
-Cada pessoa troca a própria senha no fim da tela. Se alguém esquecer, o dono cria uma senha nova para a equipe e a administração cria para o dono. A conta da administração não abre por link de e-mail: quem esquecer a senha troca pelo banco.
+Cada pessoa troca a própria senha no fim da tela. Se alguém esquecer, o dono cria uma senha nova para a equipe e a administração cria para o dono. Para trocar, é preciso digitar a senha atual. A conta da administração não abre por link de e-mail: quem esquecer a senha troca pelo banco.
+
+## Código da administração
+
+Além da senha, a administração pede um código de 6 números de um app como o Google Authenticator. No primeiro acesso, o site mostra a imagem para o app ler. Em Ajustes dá para ligar outros celulares e desligar os antigos. Sem o código, o banco recusa tudo que é da administração.
+
+Ligue pelo menos dois celulares. Se todos se perderem, apague os códigos no editor de SQL do Supabase e ligue de novo no próximo acesso:
+
+```sql
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'email-da-administracao');
+```
 
 ## Excluir conta
 
@@ -105,6 +115,8 @@ O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada
 | Login e dados | Supabase, projeto `Confeccao-SP`, em São Paulo |
 
 O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
+
+No projeto `Confeccao-SP`, em Authentication, precisam estar ligados o código por app (TOTP) e a exigência da senha atual na troca de senha. No computador, os dois já vêm ligados em `supabase/config.jsonc`.
 
 Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. A montagem copia os mesmos para `_headers`, o arquivo que a Cloudflare lê. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
 

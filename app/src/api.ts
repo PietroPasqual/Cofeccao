@@ -182,7 +182,10 @@ export const pagamentosDe = (empresa: string) => rpc<Pagamento[]>("pagamentos_de
 export const novaSenha = (id: string, senha: string) => rpc("nova_senha", { p_user_id: id, p_senha: senha });
 export const whatsappDeContato = () => rpc<string | null>("whatsapp_de_contato", {});
 export const comoPagar = () => rpc<ComoPagar>("como_pagar", {});
-export const administracao = () => rpc<number | null>("administracao", {});
+export const administracao = async () => {
+  const novos = await rpc<number | null>("administracao", {});
+  return novos === -1 ? "falta o código" : novos;
+};
 export const pedidosAbertos = () => rpc<Pedido[]>("pedidos_abertos", {});
 export const aprovarPedido = (id: string) => rpc<string>("aprovar_pedido", { p_pedido_id: id });
 export const apagarPedido = (id: string) => rpc("apagar_pedido", { p_pedido_id: id });
@@ -240,11 +243,18 @@ const ERROS_LOGIN: Record<string, string> = {
   over_email_send_rate_limit: "O limite de e-mails acabou por enquanto. Espere até 1 hora e tente de novo.",
   over_request_rate_limit: "Muitas tentativas. Espere alguns minutos.",
   email_address_not_authorized: "Nesta fase de teste, só os e-mails da equipe recebem o link.",
+  reauthentication_needed: "Por segurança, saia, entre de novo e troque a senha.",
+  session_not_found: "Sua entrada venceu. Toque em Sair e entre de novo.",
+  insufficient_aal: "Saia e entre de novo com o código do celular.",
+  mfa_factor_name_conflict: "Já existe um celular com esse nome. Use outro.",
+  mfa_totp_enroll_not_enabled: "O código no celular está desligado no Supabase.",
+  mfa_totp_verify_not_enabled: "O código no celular está desligado no Supabase.",
   signup_disabled: "Novas contas estão fechadas no momento.",
   unexpected_failure: "O sistema não respondeu. Tente de novo em instantes.",
 };
+const CODIGO_RUIM = "Este código não vale. Digite o que aparece agora no app.";
 const erroLogin = (e: { code?: string | undefined; name: string; message: string }) =>
-  new ErroCampo(/after \d+ seconds?/.test(e.message) ? "Você acabou de pedir um e-mail. Espere 1 minuto e tente de novo." : ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
+  new ErroCampo(/after \d+ seconds?/.test(e.message) ? "Você acabou de pedir um e-mail. Espere 1 minuto e tente de novo." : ERROS_LOGIN[e.name === "AuthSessionMissingError" ? "session_not_found" : e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
 
 export async function entrar(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -263,8 +273,9 @@ export async function criarConta(email: string, password: string, convite: strin
   if (error) throw error.code === "unexpected_failure" && !(await verConvite(convite)) ? new ErroCampo(CONVITE_RUIM) : erroLogin(error);
   return data.session !== null;
 }
+const clienteAvulso = () => createClient(URL, CHAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "remessa-avulsa" } });
 export const abrirConta = async (email: string, password: string, convite: string) => {
-  const avulso = createClient(URL, CHAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "remessa-avulsa" } });
+  const avulso = clienteAvulso();
   const { error } = await avulso.auth.signUp({ email, password, options: { data: { convite } } });
   if (error) throw /^(user_already|email)_exists$/.test(error.code ?? "") ? new ErroCampo("Já existe uma conta com este e-mail.", "email") : erroLogin(error);
   await avulso.auth.signOut({ scope: "local" });
@@ -277,8 +288,48 @@ export async function enviarLink(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
   if (error) throw erroLogin(error);
 }
-export async function trocarSenha(password: string) {
+export async function trocarSenha(password: string, atual?: string) {
+  if (atual === "") throw new ErroCampo("Digite sua senha atual.", "atual");
   exigirSenha(password);
-  const { error } = await supabase.auth.updateUser({ password });
+  if (atual !== undefined) await conferirSenha(atual);
+  const { error } = await supabase.auth.updateUser({ password, ...(atual !== undefined && { current_password: atual }) });
+  if (error) throw error.code === "current_password_invalid" ? new ErroCampo(SENHA_ERRADA, "atual") : erroLogin(error);
+}
+const SENHA_ERRADA = "Esta não é sua senha atual.";
+async function conferirSenha(password: string) {
+  const { data } = await supabase.auth.getSession();
+  const avulso = clienteAvulso();
+  const { error } = await avulso.auth.signInWithPassword({ email: data.session?.user.email ?? "", password });
+  if (error) throw error.code === "invalid_credentials" ? new ErroCampo(SENHA_ERRADA, "atual") : erroLogin(error);
+  await avulso.auth.signOut({ scope: "local" });
+}
+
+export interface Celular { id: string; nome: string; criado_em: string }
+export interface CelularNovo { id: string; qr: string; chave: string; link: string }
+async function todosOsCelulares() {
+  const { data, error } = await supabase.auth.mfa.listFactors();
   if (error) throw erroLogin(error);
+  return data.all;
+}
+export const desligarCelular = async (factorId: string) => {
+  const { error } = await supabase.auth.mfa.unenroll({ factorId });
+  if (error) throw erroLogin(error);
+};
+export const celulares = async (): Promise<Celular[]> =>
+  (await todosOsCelulares()).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => ({ id: f.id, nome: f.friendly_name ?? "Celular", criado_em: f.created_at }));
+export async function ligarCelular(friendlyName: string): Promise<CelularNovo> {
+  for (const f of await todosOsCelulares()) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", issuer: "LineM", friendlyName });
+  if (error) throw erroLogin(error);
+  return { id: data.id, qr: data.totp.qr_code, chave: data.totp.secret, link: data.totp.uri };
+}
+export async function confirmarCodigo(ids: string[], digitado: string) {
+  const code = digitado.replace(/\D/g, "");
+  if (code.length !== 6) throw new ErroCampo("Digite os 6 números do código.", "codigo");
+  for (const factorId of ids) {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+    if (!error) return;
+    if (error.code !== "mfa_verification_failed") throw erroLogin(error);
+  }
+  throw new ErroCampo(CODIGO_RUIM, "codigo");
 }

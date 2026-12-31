@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
+import { useLigarCelular } from "./codigo";
 import { Barra, Campo, Carregando, Escolha, Janela, useDados, useSessao } from "./base";
 import { ErroCampo, ErroServidor } from "./erros";
 import { boas, conferirPrazo, dataCurta, diasAte, faltantes, hoje, lerInteiro, lerPreco, loginDaEquipe, numero, pecas, reais, senhaProvisoria, somarDias, telefone, whatsapp } from "./formato";
@@ -529,11 +530,30 @@ export function TrocarSenha({ fechar }: Fechar) {
   const { avisar } = useSessao();
   return (
     <Janela livre titulo="Trocar senha" botao="Salvar senha" fechar={fechar} enviar={async (d) => {
-      await api.trocarSenha(d("senha"));
+      await api.trocarSenha(d("senha"), d("atual"));
       fechar();
       avisar("Senha trocada");
     }}>
-      <Campo nome="senha" rotulo="Senha nova" type="password" autoComplete="new-password" maxLength={72} ajuda="Pelo menos 8 caracteres." />
+      <Campo nome="atual" rotulo="Senha atual" type="password" autoComplete="current-password" maxLength={72} />
+      <Campo nome="senha" rotulo="Senha nova" type="password" autoComplete="new-password" maxLength={72} ajuda="Pelo menos 8 caracteres. Os outros aparelhos saem da conta." />
+    </Janela>
+  );
+}
+
+export function LigarCelular({ fechar }: Fechar) {
+  const fim = useFim(fechar);
+  const { campos, enviar, botao } = useLigarCelular(() => fim("Celular ligado"));
+  return <Janela titulo="Ligar outro celular" botao={botao} fechar={fechar} enviar={enviar}>{campos}</Janela>;
+}
+
+export function DesligarCelular({ fechar, celular }: Fechar & { celular: api.Celular }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Desligar celular" botao="Desligar" perigo fechar={fechar} enviar={async () => {
+      await api.desligarCelular(celular.id);
+      fim("Celular desligado");
+    }}>
+      <p>Os códigos de <strong>{celular.nome}</strong> deixam de abrir a administração.</p>
     </Janela>
   );
 }

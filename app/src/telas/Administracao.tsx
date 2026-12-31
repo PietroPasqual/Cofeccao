@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import * as api from "../api";
 import { Carregando, Faixa, Icone, Voltar, Zap, useDados } from "../base";
 import { dataCurta, diasAte, numero, quando, reais, telefone, ultimoAcesso } from "../formato";
-import { ApagarPedido, Cobranca, DesfazerPagamento, Entregar, ExcluirPessoa, LiberarAcesso, MudarVencimento, NovaSenhaDe, RecusarExclusao, RegistrarPagamento } from "../janelas";
+import { ApagarPedido, Cobranca, DesfazerPagamento, DesligarCelular, Entregar, ExcluirPessoa, LiberarAcesso, LigarCelular, MudarVencimento, NovaSenhaDe, RecusarExclusao, RegistrarPagamento } from "../janelas";
 import type { Entrega } from "../janelas";
 import { CartaoPessoa, Filtros, Procurar, combina } from "../pessoas";
 
 type Aberta =
-  | { tipo: "cadastrar" }
+  | { tipo: "cadastrar" | "ligar" }
+  | { tipo: "desligar"; celular: api.Celular }
   | { tipo: "liberar" | "apagar"; pedido: api.Pedido }
   | { tipo: "entregar"; entrega: Entrega }
   | { tipo: "excluir" | "manter"; pessoa: api.Usuario; equipe: number }
@@ -54,6 +55,8 @@ function useJanelas() {
   const entregar = (entrega: Entrega) => abrir({ tipo: "entregar", entrega });
   const janelas = <>
     {j?.tipo === "cadastrar" && <LiberarAcesso fechar={fechar} pronto={entregar} pedido={null} />}
+    {j?.tipo === "ligar" && <LigarCelular fechar={fechar} />}
+    {j?.tipo === "desligar" && <DesligarCelular fechar={fechar} celular={j.celular} />}
     {j?.tipo === "liberar" && <LiberarAcesso fechar={fechar} pronto={entregar} pedido={j.pedido} />}
     {j?.tipo === "apagar" && <ApagarPedido fechar={fechar} p={j.pedido} />}
     {j?.tipo === "entregar" && <Entregar fechar={fechar} {...j.entrega} />}
@@ -303,6 +306,26 @@ function Pessoas() {
   );
 }
 
+function Celulares({ abrir }: { abrir: (j: Aberta) => void }) {
+  const { dados: celulares, erro, tentar } = useDados(api.celulares, "celulares");
+  return (
+    <section className="bloco">
+      <div className="cabeca"><h2>Código no celular</h2><button type="button" onClick={() => abrir({ tipo: "ligar" })}>Ligar outro celular</button></div>
+      {!celulares ? <Carregando erro={erro} tentar={tentar} /> : (
+        <ul className="lista celulares">
+          {celulares.map((c) => (
+            <li key={c.id}>
+              <span><strong>{c.nome}</strong><br /><span className="suave">Ligado em {quando(c.criado_em)}</span></span>
+              {celulares.length > 1 && <button type="button" className="discreto" aria-label={`Desligar celular de ${c.nome}`} onClick={() => abrir({ tipo: "desligar", celular: c })}>Desligar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="suave">Quem entra na administração precisa da senha e do código de um destes celulares. {celulares?.length === 1 && "Ligue um segundo: se este se perder, o outro ainda abre a conta."}</p>
+    </section>
+  );
+}
+
 function Ajustes() {
   const { dados: como, erro, tentar } = useDados(api.comoPagar, "como-pagar");
   const { abrir, janelas } = useJanelas();
@@ -321,6 +344,7 @@ function Ajustes() {
             <p className="suave">O WhatsApp aparece para quem quer pedir acesso. O Pix e o valor aparecem só para os clientes.</p>
           </section>
         )}
+        <Celulares abrir={abrir} />
       </div>
       {janelas}
     </>
