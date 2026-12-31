@@ -342,7 +342,7 @@ export function DesfazerAcerto({ fechar, a }: Fechar & { a: api.Acerto }) {
   );
 }
 
-export interface Entrega { para: "cliente" | "equipe" | "administrador"; nome: string; whatsapp?: string | null; codigo?: string; email?: string; senha?: string }
+export interface Entrega { para: "cliente" | "equipe"; nome: string; whatsapp?: string | null; codigo?: string; email?: string; senha?: string }
 
 export function Entregar({ fechar, para, nome, whatsapp: numero, codigo, email, senha }: Fechar & Entrega) {
   const { avisar } = useSessao();
@@ -449,41 +449,6 @@ export function LiberarAcesso({ fechar, pronto, pedido }: Pronto & { pedido: api
   );
 }
 
-export function NovoAdministrador({ fechar, pronto }: Pronto) {
-  const { mudou } = useSessao();
-  const fim = useFim(fechar);
-  return (
-    <Janela livre titulo="Adicionar administrador" botao="Adicionar" fechar={fechar} enviar={async (d) => {
-      const [nome, email, senha] = [d("nome"), d("email"), d("senha")];
-      if (!nome) throw new ErroCampo("Digite o nome da pessoa.", "nome");
-      api.exigirEmail(email);
-      api.exigirSenha(senha);
-      const codigo = await api.convidarAdministrador(nome, email);
-      if (!codigo) return fim(`${nome} agora é administrador e entra com a senha de sempre`);
-      await api.abrirConta(email, senha, codigo);
-      mudou();
-      pronto({ para: "administrador", nome, email, senha });
-    }}>
-      <p>Administradores veem os pedidos e os clientes, liberam acesso e registram pagamentos.</p>
-      <Campo nome="nome" rotulo="Nome" maxLength={80} />
-      <Campo nome="email" rotulo="E-mail" type="email" maxLength={200} />
-      <SenhaProvisoria />
-    </Janela>
-  );
-}
-
-export function TirarAdministrador({ fechar, a }: Fechar & { a: api.Administrador }) {
-  const fim = useFim(fechar);
-  return (
-    <Janela livre titulo="Tirar administrador" botao="Tirar" perigo fechar={fechar} enviar={async () => {
-      await api.tirarAdministrador(a.id);
-      fim("Administrador tirado");
-    }}>
-      <p><strong>{a.nome ?? a.email}</strong> deixa de ver pedidos e clientes.</p>
-    </Janela>
-  );
-}
-
 export function NovaSenhaDe({ fechar, pronto, id, ...pessoa }: Pronto & Entrega & { id: string }) {
   return (
     <Janela livre titulo={`Senha nova de ${pessoa.nome}`} botao="Salvar senha" fechar={fechar} enviar={async (d) => {
@@ -531,6 +496,58 @@ export function TirarAcesso({ fechar, p }: Fechar & { p: api.Pessoa }) {
       fim("Acesso tirado");
     }}>
       <p>{p.nome ?? p.email} deixa de ver e lançar qualquer coisa. O que já foi lançado continua, e você pode devolver o acesso depois.</p>
+    </Janela>
+  );
+}
+
+export function PedirExclusao({ fechar, p, voce, equipe }: Fechar & { p: api.Pessoa; voce: boolean; equipe: number }) {
+  const { membro } = useSessao();
+  const fim = useFim(fechar);
+  const nome = p.nome ?? p.email;
+  return (
+    <Janela livre titulo={voce ? "Pedir exclusão da sua conta" : `Pedir exclusão de ${nome}`} botao="Pedir exclusão" perigo fechar={fechar} enviar={async () => {
+      await api.pedirExclusao(membro.empresa_id, p.id!);
+      fim("Pedido enviado para a administração");
+    }}>
+      {voce ? <>
+        <p><strong>A confecção inteira será apagada:</strong> facções, lotes, remessas e acertos{equipe > 0 && `, e também ${equipe === 1 ? "o login da outra pessoa" : `os logins das outras ${equipe} pessoas`} da equipe`}.</p>
+        <p>Baixe a planilha em Remessas antes, se quiser guardar. A administração confirma com você, e até lá dá para desistir.</p>
+      </> : <>
+        <p>O login de <strong>{nome}</strong> será apagado de vez. O que a pessoa lançou continua na confecção.</p>
+        <p>{p.ativo ? "Até a administração confirmar, a pessoa ainda entra. Para cortar na hora, use Tirar acesso." : "A administração confirma o pedido, e até lá dá para desistir."}</p>
+      </>}
+    </Janela>
+  );
+}
+
+export function RecusarExclusao({ fechar, p }: Fechar & { p: api.Usuario }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Manter a conta" botao="Manter a conta" fechar={fechar} enviar={async () => {
+      await api.recusarExclusao(p.id);
+      fim("Conta mantida");
+    }}>
+      <p>O pedido de exclusão de <strong>{p.nome ?? p.email}</strong> sai da lista e nada é apagado. O dono pode pedir de novo.</p>
+    </Janela>
+  );
+}
+
+export function ExcluirPessoa({ fechar, p, equipe }: Fechar & { p: api.Usuario; equipe: number }) {
+  const fim = useFim(fechar);
+  const nome = p.nome ?? p.email;
+  const tudo = p.papel === "dono";
+  return (
+    <Janela livre titulo={tudo ? "Excluir confecção" : `Excluir ${nome}`} botao={tudo ? "Excluir tudo" : "Excluir conta"} perigo fechar={fechar} enviar={async (d) => {
+      if (tudo && !d("confirmacao")) throw new ErroCampo("Digite o nome da confecção.", "confirmacao");
+      await api.excluirPessoa(p.id, d("confirmacao"));
+      if (tudo && location.hash.startsWith("#confeccao/")) location.hash = "confeccoes";
+      fim(tudo ? "Confecção excluída" : "Conta excluída");
+    }}>
+      {tudo ? <>
+        <p>Apaga <strong>{p.confeccao}</strong> inteira: facções, lotes, remessas, acertos e pagamentos, o login de {nome}{equipe > 0 && ` e ${equipe === 1 ? "o da outra pessoa" : `os das outras ${equipe} pessoas`} da equipe`}.</p>
+        <p><strong>Não dá para voltar atrás.</strong></p>
+        <Campo nome="confirmacao" rotulo={`Para confirmar, digite ${p.confeccao}`} maxLength={80} />
+      </> : <p>O login {p.email} é apagado de vez{p.confeccao && <>. O que a pessoa lançou em <strong>{p.confeccao}</strong> continua lá</>}. Não dá para voltar atrás.</p>}
     </Janela>
   );
 }

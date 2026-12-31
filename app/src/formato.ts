@@ -51,6 +51,13 @@ export const dataCurta = (data: string) =>
 export const quando = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", ...(iso.slice(0, 4) !== hoje().slice(0, 4) && { year: "numeric" }) });
 
+export function ultimoAcesso(iso: string | null): string {
+  if (!iso) return "Nunca entrou";
+  const dias = -diasAte(new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(new Date(iso)));
+  if (dias <= 0) return "Último acesso hoje";
+  return dias === 1 ? "Último acesso ontem" : dias < 30 ? `Último acesso há ${dias} dias` : `Último acesso em ${quando(iso).split(",")[0]}`;
+}
+
 export function conferirPrazo(data: string, campo: string) {
   if (!data) throw new ErroCampo("Escolha a data de entrega.", campo);
   if (Math.abs(diasAte(data)) > 730) throw new ErroCampo("Confira o ano da data de entrega.", campo);

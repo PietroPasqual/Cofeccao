@@ -1,9 +1,12 @@
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const { mkdirSync } = require("node:fs");
 const { AxeBuilder } = require("@axe-core/playwright");
 const { chromium } = require("playwright");
 
 const ENDERECO = process.env.APP_URL ?? "http://localhost:5173";
+const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env;
+const SENHA = "senha-de-teste";
 const CAPTURAS = process.env.CAPTURAS ?? "testes/capturas-visual";
 const TELAS = [
   { nome: "mobile-360", width: 360, height: 740, celular: true },
@@ -13,6 +16,44 @@ const TELAS = [
   { nome: "desktop-1440", width: 1440, height: 900, celular: false },
 ];
 const A4 = { width: 718, height: 1047 };
+
+async function chamar(caminho, corpo, token) {
+  const r = await fetch(`${API_URL}${caminho}`, {
+    method: "POST",
+    headers: { apikey: token ? PUBLISHABLE_KEY : SECRET_KEY, ...(token && { authorization: `Bearer ${token}` }), "content-type": "application/json" },
+    body: JSON.stringify(corpo),
+  });
+  const texto = await r.text();
+  assert.ok(r.ok, `${caminho}: ${texto}`);
+  return texto ? JSON.parse(texto) : null;
+}
+
+async function prepararContas() {
+  const marca = randomUUID().slice(0, 8);
+  const rpc = (nome, corpo, token) => chamar(`/rest/v1/rpc/${nome}`, corpo, token);
+  const criar = async (quem, convite) => {
+    const email = `${quem}-${marca}@exemplo.test`;
+    const { access_token, user } = await chamar("/auth/v1/signup", { email, password: SENHA, data: { convite } });
+    return { email, token: access_token, id: user.id };
+  };
+  const adm = await criar("adm", await rpc("convidar_dono", { p_nome: "Administração" }));
+  await rpc("tornar_administrador", { p_user_id: adm.id });
+  const cliente = async (p_confeccao) => {
+    const pedido = await rpc("cadastrar_cliente", { p_nome: "Ana Paula", p_confeccao, p_whatsapp: "11966665555", p_email: `ana-${marca}@exemplo.test`, p_chave: randomUUID() }, adm.token);
+    return { pedido, convite: await rpc("aprovar_pedido", { p_pedido_id: pedido }, adm.token) };
+  };
+  const confeccao = `Ateliê das Flores ${marca}`;
+  const dono = await criar("ana", (await cliente(confeccao)).convite);
+  await cliente(`Confecção que ainda não entrou ${marca}`);
+  const [{ empresa_id }] = await (await fetch(`${API_URL}/rest/v1/membros?select=empresa_id`, { headers: { apikey: PUBLISHABLE_KEY, authorization: `Bearer ${dono.token}` } })).json();
+  const convidar = (p_nome) => rpc("convidar_pessoa", { p_empresa_id: empresa_id, p_nome, p_chave: randomUUID() }, dono.token);
+  const maria = await criar("maria.aparecida.dos.santos", await convidar("Maria Aparecida dos Santos"));
+  await criar("joao", await convidar("João"));
+  await convidar("Wellisom");
+  await rpc("registrar_pagamento", { p_empresa_id: empresa_id, p_valor_centavos: 9900, p_meses: 1, p_chave: randomUUID() }, adm.token);
+  for (const p_user_id of [maria.id, dono.id]) await rpc("pedir_exclusao", { p_empresa_id: empresa_id, p_user_id }, dono.token);
+  return { adm, dono, empresa: empresa_id, confeccao };
+}
 
 const medir = (celular) => {
   const achados = [];
@@ -44,12 +85,18 @@ const medir = (celular) => {
   const navegador = await chromium.launch();
   const problemas = [];
   try {
+    const contas = await prepararContas();
     const olharTela = async ({ nome, width, height, celular }) => {
-      const contexto = await navegador.newContext({ viewport: { width, height }, hasTouch: celular, locale: "pt-BR" });
-      const p = await contexto.newPage();
-      p.setDefaultTimeout(10000);
-      p.on("pageerror", (e) => problemas.push(`${nome}: ${e.message}`));
-      p.on("console", (m) => m.type() === "error" && problemas.push(`${nome}: ${m.text()}`));
+      let contexto, p;
+      const trocarContexto = async () => {
+        await contexto?.close();
+        contexto = await navegador.newContext({ viewport: { width, height }, hasTouch: celular, locale: "pt-BR" });
+        p = await contexto.newPage();
+        p.setDefaultTimeout(10000);
+        p.on("pageerror", (e) => problemas.push(`${nome}: ${e.message}`));
+        p.on("console", (m) => m.type() === "error" && problemas.push(`${nome}: ${m.text()}`));
+      };
+      await trocarContexto();
       const conferir = async (tela, pronto) => {
         await pronto.waitFor();
         await p.waitForFunction(() => !document.querySelector(".carregando") && document.getAnimations().every((a) => a.playState !== "running"));
@@ -78,6 +125,29 @@ const medir = (celular) => {
       await p.goto(`${ENDERECO}/?exemplo#cadastros`);
       await titulo("Cadastros").waitFor();
       await conferir("06-cadastros", p.getByRole("link", { name: "Facção Linha Reta" }));
+
+      const entrar = async (email) => {
+        await trocarContexto();
+        await p.goto(ENDERECO);
+        await p.getByLabel("E-mail", { exact: true }).fill(email);
+        await p.getByLabel("Senha", { exact: true }).fill(SENHA);
+        await p.getByRole("button", { name: "Entrar", exact: true }).click();
+      };
+      await entrar(contas.dono.email);
+      await p.getByRole("button", { name: "Cadastrar primeira facção" }).waitFor();
+      await p.goto(`${ENDERECO}/#equipe`);
+      await conferir("07-equipe", p.getByRole("heading", { name: "Wellisom" }));
+      await entrar(contas.adm.email);
+      await titulo("Pedidos").waitFor();
+      await conferir("08-pedidos", p.getByRole("button", { name: `Excluir ${contas.confeccao}` }));
+      await p.goto(`${ENDERECO}/#confeccoes`);
+      await conferir("09-confeccoes", p.getByRole("link", { name: contas.confeccao }));
+      await p.goto(`${ENDERECO}/#confeccao/${contas.empresa}`);
+      await conferir("10-confeccao", p.getByRole("button", { name: "Excluir confecção" }));
+      await p.goto(`${ENDERECO}/#pessoas`);
+      await conferir("11-pessoas", p.getByRole("button", { name: "Excluir João" }).first());
+      await p.goto(`${ENDERECO}/#ajustes`);
+      await conferir("12-ajustes", p.getByText("Valor por mês"));
       await contexto.close();
       console.log(`visto  ${nome}`);
     };

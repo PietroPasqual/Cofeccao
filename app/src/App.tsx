@@ -8,8 +8,8 @@ import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
 import type { Lembranca } from "./base";
 import { idDe, irParaParte, nivel, trocarTela, voltarAoPonto } from "./movimento";
 import { Acertos } from "./telas/Acertos";
+import { Administracao } from "./telas/Administracao";
 import { Cadastros } from "./telas/Cadastros";
-import { Clientes } from "./telas/Clientes";
 import { Detalhe } from "./telas/Detalhe";
 import { CriarEmpresa, Entrar, NovaSenha, SemAcesso } from "./telas/Entrar";
 import { Equipe } from "./telas/Equipe";
@@ -17,6 +17,7 @@ import { TelaFaccao, TelaLote } from "./telas/Ligadas";
 import { Inicio, Remessas } from "./telas/Remessas";
 
 const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acertos"], ["cadastros", "Cadastros"]] as const;
+const MENU_ADM = [["pedidos", "Pedidos"], ["confeccoes", "Confecções"], ["pessoas", "Pessoas"], ["ajustes", "Ajustes"]] as const;
 
 function useRota() {
   const [rota, setRota] = useState(() => location.hash.slice(1));
@@ -91,6 +92,9 @@ function Conta({ usuario }: { usuario: string }) {
     setErro(undefined);
     setAviso(undefined);
     const entrar = async () => {
+      const pedidos = await api.administracao();
+      setNovos(pedidos);
+      if (pedidos !== null) return setMembro(null);
       const convite = api.conviteDoLink();
       let meu = await api.membro(usuario);
       if (!meu && convite) {
@@ -101,7 +105,6 @@ function Conta({ usuario }: { usuario: string }) {
         });
         meu = await api.membro(usuario);
       }
-      setNovos(await api.administracao());
       if (!meu) setPodeAbrir(await api.podeAbrirConfeccao());
       if (convite) history.replaceState(null, "", location.pathname);
       setMembro(meu);
@@ -111,10 +114,14 @@ function Conta({ usuario }: { usuario: string }) {
   useEffect(buscar, [buscar]);
   if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
   const conferir = () => {
-    if (membro) api.membro(usuario).then((m) => m && setMembro(m), () => undefined);
-    if (novos !== null) api.administracao().then(setNovos, () => undefined);
+    if (novos !== null) api.administracao().then((n) => {
+      if (n !== null) return setNovos(n);
+      setMembro(undefined);
+      buscar();
+    }, () => undefined);
+    else api.membro(usuario).then((m) => m && setMembro(m), () => undefined);
   };
-  if (membro || (novos !== null && !podeAbrir)) return <Painel usuario={usuario} membro={membro ?? SEM_CONFECCAO} novos={novos} conferir={conferir} />;
+  if (membro || novos !== null) return <Painel usuario={usuario} membro={membro ?? SEM_CONFECCAO} novos={novos} conferir={conferir} />;
   return podeAbrir ? <CriarEmpresa pronto={buscar} /> : <SemAcesso aviso={aviso} tentar={buscar} />;
 }
 
@@ -124,8 +131,8 @@ const ESPERA_AVISO = 2500;
 
 function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario: string; membro: api.Membro; novos?: number | null; conferir?: () => void; exemplo?: boolean }) {
   const { rota: endereco, alturaDe } = useRota();
-  const so = membro.empresa_id === "";
-  const rota = so ? "clientes" : endereco;
+  const adm = novos !== null;
+  const rota = adm && !/^(confeccao\/|(confeccoes|pessoas|ajustes)$)/.test(endereco) ? "pedidos" : endereco;
   const faltam = membro.acesso_ate ? diasAte(membro.acesso_ate) : Infinity;
   const vencido = faltam < 0;
   const [pagando, setPagando] = useState(false);
@@ -137,7 +144,7 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
   const [velhos, setVelhos] = useState<string[]>([]);
   const relogio = useRef(0);
   const principal = useRef<HTMLElement>(null);
-  const atalhos = useAtalhos();
+  const atalhos = useAtalhos(!adm);
   const primeira = useRef(true);
   const sessao = useMemo(() => {
     const memoria = new Map<string, Lembranca>();
@@ -213,23 +220,21 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
   const primeiraConferida = useRef(true);
   useEffect(() => {
     if (primeiraConferida.current) primeiraConferida.current = false;
-    else if (vencido || novos !== null) conferir?.();
+    else if (vencido || adm) conferir?.();
   }, [versao]);
 
   const id = idDe(rota);
   const [tipo, chave = ""] = rota.split("/");
   const cadastro = /^(faccao|lote)\//.test(rota);
   const equipe = rota === "equipe" && !exemplo && membro.papel === "dono";
-  const clientes = rota === "clientes" && novos !== null;
-  const atual = clientes ? "" : id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
+  const atual = adm ? (tipo === "confeccao" ? "confeccoes" : rota) : id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, vencido, comoPagar, ...sessao }}>
       {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/?pedir">Pedir acesso</a></p></div>}
-      {!!novos && !clientes && <div className="tarja"><p className="largura"><span>{novos === 1 ? "1 pedido de acesso novo." : `${novos} pedidos de acesso novos.`}</span> <a className="botao" href="#clientes">Ver pedidos</a></p></div>}
       <header className="topo">
         <div className="largura">
-          <a className="marca" href="#inicio"><Marca />LineM</a>
-          {!so && <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>}
+          <a className="marca" href={adm ? "#pedidos" : "#inicio"}><Marca />LineM{adm && <span className="area">Administração</span>}</a>
+          <nav aria-label="Principal">{(adm ? MENU_ADM : MENU).map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}{r === "pedidos" && !!novos && <span className="novos">{novos}</span>}</a>)}</nav>
         </div>
       </header>
       <main ref={principal} tabIndex={-1}>
@@ -251,18 +256,17 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
           </div>
         )}
         <Protecao rota={rota}>
-          {clientes ? <Clientes so={so} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+          {adm ? <Administracao rota={rota} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
       <footer className="rodape largura">
         <div className="acoes">
           {exemplo ? <a className="botao" href="/">Sair do teste</a> : <>
-            {novos !== null && !clientes && <a className="botao" href="#clientes">Clientes</a>}
             <button type="button" onClick={() => setTrocando(true)}>Trocar senha</button>
             <button type="button" onClick={() => void api.sair()}>Sair da conta</button>
           </>}
         </div>
-        <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
+        {!adm && <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>}
       </footer>
       {trocando && <TrocarSenha fechar={() => setTrocando(false)} />}
       {pagando && <ComoPagar fechar={() => setPagando(false)} />}

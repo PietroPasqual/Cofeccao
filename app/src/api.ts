@@ -28,10 +28,14 @@ export interface Acerto { id: string; total_centavos: number; pago_em: string | 
 export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "preco_centavos" | "valor_centavos">;
 export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador"; acesso_ate: string | null }
-export interface Pessoa { id: string | null; nome: string | null; email: string | null; papel: Membro["papel"]; ativo: boolean; convite: string | null; vale_ate: string | null }
+export interface Pessoa { id: string | null; nome: string | null; email: string | null; papel: Membro["papel"]; ativo: boolean; convite: string | null; vale_ate: string | null; ultimo_acesso: string | null; exclusao_em: string | null }
+export interface Usuario {
+  id: string; nome: string | null; email: string; papel: Membro["papel"] | null; ativo: boolean; empresa_id: string | null; confeccao: string | null;
+  whatsapp: string | null; ultimo_acesso: string | null; exclusao_em: string | null;
+}
+export interface Pagamento { id: string; valor_centavos: number; meses: number; acesso_depois: string; criado_em: string; desfeito_em: string | null }
 export interface Convite { codigo: string; nome: string }
 export interface Pedido { id: string; nome: string; confeccao: string; whatsapp: string; email: string | null; criado_em: string; convite: string | null; vale_ate: string | null }
-export interface Administrador { id: string; nome: string | null; email: string }
 export interface Cliente {
   id: string; nome: string; dono_id: string | null; dono: string | null; email: string | null; whatsapp: string | null; acesso_ate: string | null;
   pagou: boolean; ultimo_id: string | null; ultimo_valor: number | null; ultimo_em: string | null;
@@ -169,9 +173,12 @@ export interface DadosDoPedido { nome: string; confeccao: string; whatsapp: stri
 const doPedido = (d: DadosDoPedido, chave: string) => ({ p_nome: d.nome, p_confeccao: d.confeccao, p_whatsapp: d.whatsapp, p_email: d.email, p_chave: chave });
 export const pedirAcesso = (d: DadosDoPedido, chave: string) => rpc("pedir_acesso", doPedido(d, chave));
 export const cadastrarCliente = (d: DadosDoPedido, chave: string) => rpc<string>("cadastrar_cliente", doPedido(d, chave));
-export const administradores = () => rpc<Administrador[]>("administradores", {});
-export const convidarAdministrador = (nome: string, email: string) => rpc<string | null>("convidar_administrador", { p_nome: nome, p_email: email });
-export const tirarAdministrador = (id: string) => rpc("tirar_administrador", { p_user_id: id });
+export const pedirExclusao = (empresa: string, pessoa: string) => rpc("pedir_exclusao", { p_empresa_id: empresa, p_user_id: pessoa });
+export const desistirExclusao = (empresa: string, pessoa: string) => rpc("desistir_exclusao", { p_empresa_id: empresa, p_user_id: pessoa });
+export const recusarExclusao = (pessoa: string) => rpc("recusar_exclusao", { p_user_id: pessoa });
+export const excluirPessoa = (pessoa: string, confirmacao: string) => rpc("excluir_pessoa", { p_user_id: pessoa, p_confirmacao: confirmacao });
+export const pessoas = () => rpc<Usuario[]>("pessoas", {});
+export const pagamentosDe = (empresa: string) => rpc<Pagamento[]>("pagamentos_de", { p_empresa_id: empresa });
 export const novaSenha = (id: string, senha: string) => rpc("nova_senha", { p_user_id: id, p_senha: senha });
 export const whatsappDeContato = () => rpc<string | null>("whatsapp_de_contato", {});
 export const comoPagar = () => rpc<ComoPagar>("como_pagar", {});

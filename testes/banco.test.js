@@ -462,7 +462,7 @@ test("só a administração vê clientes, pedidos e recebe pagamento", async () 
   for (const [nome, corpo] of [
     ["clientes", {}], ["pedidos_abertos", {}], ["aprovar_pedido", { p_pedido_id: id }], ["apagar_pedido", { p_pedido_id: id }],
     ["cadastrar_cliente", { p_nome: "X", p_confeccao: "X", p_whatsapp: "11999998888", p_email: null, p_chave: id }],
-    ["administradores", {}], ["convidar_administrador", { p_nome: "X", p_email: "x@exemplo.test" }], ["tirar_administrador", { p_user_id: adm.id }],
+    ["pessoas", {}], ["pagamentos_de", { p_empresa_id: empresa }], ["recusar_exclusao", { p_user_id: op.id }], ["excluir_pessoa", { p_user_id: op.id }],
     ["registrar_pagamento", { p_empresa_id: empresa, p_valor_centavos: 1, p_meses: 1, p_chave: id }], ["desfazer_pagamento", { p_pagamento_id: id }],
     ["mudar_vencimento", { p_empresa_id: empresa, p_ate: "2099-01-01" }], ["salvar_cobranca", { p_whatsapp: "", p_pix: "x", p_valor_centavos: 1 }],
   ]) {
@@ -472,7 +472,7 @@ test("só a administração vê clientes, pedidos e recebe pagamento", async () 
   assert.equal(await certo(rpc(a.token, "administracao")), null);
   assert.equal(typeof (await certo(rpc(adm.token, "administracao"))), "number");
   await recusa(pedir(a.token, "PATCH", `/rest/v1/empresas?id=eq.${empresa}`, { acesso_ate: "2099-01-01" }), /permission denied/);
-  for (const tabela of ["administradores", "pedidos", "pagamentos", "cobranca"])
+  for (const tabela of ["administradores", "pedidos", "pagamentos", "cobranca", "exclusoes"])
     for (const token of [a.token, null]) await recusa(pedir(token, "GET", `/rest/v1/${tabela}`), /permission denied/);
   assert.deepEqual(await ler(adm.token, "remessas_resumo"), []);
 });
@@ -489,45 +489,151 @@ test("a administração cadastra um cliente sem pedido, uma vez só", async () =
   assert.equal((await recusa(rpc(adm.token, "cadastrar_cliente", { ...corpo, p_whatsapp: "1", p_chave: randomUUID() }))).hint, "whatsapp");
 });
 
-test("administrador novo entra pela tela, sem abrir confecção, e pode ser tirado", async () => {
-  const p_email = `Novo-${randomUUID()}@exemplo.test`;
-  const convite = await certo(rpc(adm.token, "convidar_administrador", { p_nome: "Wellisom", p_email }));
-  const r = await certo(cadastrar(convite, p_email));
-  const token = r.access_token;
-  assert.equal(typeof (await certo(rpc(token, "administracao"))), "number");
-  assert.equal(await certo(rpc(token, "pode_abrir_confeccao")), false);
-  const lista = await certo(rpc(adm.token, "administradores"));
-  assert.ok(lista.some((x) => x.id === r.user.id && x.nome === "Wellisom" && x.email === p_email.toLowerCase()));
-  await recusa(rpc(token, "tirar_administrador", { p_user_id: r.user.id }), /você mesmo/);
-  await certo(rpc(adm.token, "tirar_administrador", { p_user_id: r.user.id }));
-  assert.equal(await certo(rpc(token, "administracao")), null);
-  await recusa(rpc(token, "clientes"), /Só a administração/);
+const emailDe = async (id) => (await certo(pedir("servico", "GET", `/auth/v1/admin/users/${id}`))).email;
+const existe = async (id) => (await pedir("servico", "GET", `/auth/v1/admin/users/${id}`)).ok;
+const pessoaNa = async (id) => (await certo(rpc(adm.token, "pessoas"))).find((p) => p.id === id);
+const daEquipe = async (c, nome = "Maria") => conta("maria", await convidar(nome, c.token, c.empresa.id));
+const pedirExclusao = (c, p_user_id, token = c.token) => rpc(token, "pedir_exclusao", { p_empresa_id: c.empresa.id, p_user_id });
+
+test("a administração vê as pessoas de cada confecção, e a conta dela não aparece", async () => {
+  const c = await clienteNovo("Ateliê das Pessoas");
+  const maria = await daEquipe(c);
+  const solta = await conta("solta");
+  const dono = await pessoaNa(c.id);
+  assert.deepEqual([dono.nome, dono.papel, dono.ativo, dono.empresa_id, dono.confeccao, dono.exclusao_em], ["Ana", "dono", true, c.empresa.id, "Ateliê das Pessoas", null]);
+  assert.match(dono.whatsapp, /^119\d{8}$/);
+  assert.ok(Date.now() - Date.parse(dono.ultimo_acesso) < 300_000);
+  const x = await pessoaNa(maria.id);
+  assert.deepEqual([x.nome, x.papel, x.confeccao, x.email], ["Maria", "operador", "Ateliê das Pessoas", await emailDe(maria.id)]);
+  assert.deepEqual([(await pessoaNa(solta.id)).papel, (await pessoaNa(solta.id)).confeccao], [null, null]);
+  assert.equal(await pessoaNa(adm.id), undefined);
 });
 
-test("convite de administrador só serve para o e-mail escolhido", async () => {
-  const convite = await certo(rpc(adm.token, "convidar_administrador", { p_nome: "X", p_email: `certo-${randomUUID()}@exemplo.test` }));
-  await recusa(cadastrar(convite));
-  const c = await conta("curioso");
-  await recusa(rpc(c.token, "usar_convite", { p_codigo: convite }), /não vale/);
-  assert.equal(await certo(rpc(null, "ver_convite", { p_codigo: convite })), null);
+test("o dono pede a exclusão de alguém da equipe, pode desistir, e a administração pode recusar", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  await Promise.all(Array.from({ length: 4 }, () => certo(pedirExclusao(c, maria.id))));
+  assert.ok((await pessoaNa(maria.id)).exclusao_em);
+  const naEquipe = async () => (await certo(rpc(c.token, "equipe", { p_empresa_id: c.empresa.id }))).find((p) => p.id === maria.id).exclusao_em;
+  assert.ok(await naEquipe());
+  assert.equal((await ler(c.token, "eventos?tipo=eq.exclusao_pedida")).length, 1);
+  assert.ok((await certo(rpc(adm.token, "administracao"))) >= 1);
+  await certo(rpc(c.token, "desistir_exclusao", { p_empresa_id: c.empresa.id, p_user_id: maria.id }));
+  assert.equal(await naEquipe(), null);
+  await certo(pedirExclusao(c, maria.id));
+  await certo(rpc(adm.token, "recusar_exclusao", { p_user_id: maria.id }));
+  assert.equal(await naEquipe(), null);
+  assert.ok(await existe(maria.id));
 });
 
-test("quem já tem conta só vira administrador se for da mesma confecção", async () => {
-  const email = async (id) => (await certo(pedir("servico", "GET", `/auth/v1/admin/users/${id}`))).email;
-  await recusa(rpc(adm.token, "convidar_administrador", { p_nome: "B", p_email: await email(b.id) }), /Já existe uma conta/);
-  const nosso = await clienteNovo();
-  await certo(rpc("servico", "tornar_administrador", { p_user_id: nosso.id }));
-  const colega = await conta("colega", await convidar("Colega", nosso.token, nosso.empresa.id));
-  assert.equal(await certo(rpc(nosso.token, "convidar_administrador", { p_nome: "Colega", p_email: await email(colega.id) })), null);
-  assert.equal(typeof (await certo(rpc(colega.token, "administracao"))), "number");
-  await Promise.all([rpc(nosso.token, "tirar_administrador", { p_user_id: colega.id }), rpc(colega.token, "tirar_administrador", { p_user_id: nosso.id })]);
-  assert.equal((await certo(rpc(adm.token, "administradores"))).filter((x) => [nosso.id, colega.id].includes(x.id)).length, 1);
+test("só o dono pede exclusão, e só de quem é da confecção dele", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  for (const token of [maria.token, a.token, adm.token]) await recusa(pedirExclusao(c, maria.id, token), /Só o dono/);
+  await recusa(pedirExclusao(c, op.id), /não encontrada/);
+  await recusa(rpc(a.token, "desistir_exclusao", { p_empresa_id: c.empresa.id, p_user_id: maria.id }), /Só o dono/);
+  await recusa(pedirExclusao(c, maria.id, null), /permission denied/);
+  await certo(rpc(c.token, "mudar_acesso", { p_empresa_id: c.empresa.id, p_user_id: maria.id, p_ativo: false }));
+  await certo(rpc(maria.token, "usar_convite", { p_codigo: await convidar("Maria") }));
+  await recusa(pedirExclusao(c, maria.id), /outra confecção/);
+});
+
+test("excluir alguém da equipe apaga o login e mantém o que a pessoa lançou", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  await certo(faccao(maria.token, c.empresa.id, "Facção da Maria"));
+  await certo(pedirExclusao(c, maria.id));
+  await certo(rpc(adm.token, "excluir_pessoa", { p_user_id: maria.id }));
+  await certo(rpc(adm.token, "excluir_pessoa", { p_user_id: maria.id }));
+  assert.equal(await existe(maria.id), false);
+  assert.deepEqual(await ler(maria.token, "faccoes"), []);
+  assert.deepEqual((await ler(c.token, "faccoes")).map((f) => f.nome), ["Facção da Maria"]);
+  assert.ok(await existe(c.id));
+  assert.equal(await pessoaNa(maria.id), undefined);
+});
+
+test("excluir alguém da equipe funciona com a confecção vencida, e os retornos continuam", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  const id = c.empresa.id;
+  const f = await certo(faccao(maria.token, id, "F"));
+  const l = await certo(novoLote(maria.token, id, "M", 10));
+  const r = await certo(rpc(maria.token, "criar_remessa", { p_faccao_id: f, p_lote_id: l, p_quantidade: 10, p_preco_centavos: 100, p_prazo: dia(5), p_chave: randomUUID() }));
+  await certo(voltar(r, 4, 0, randomUUID(), maria.token));
+  await vencer(id);
+  await certo(pedirExclusao(c, maria.id));
+  await certo(rpc(adm.token, "excluir_pessoa", { p_user_id: maria.id }));
+  assert.equal(await existe(maria.id), false);
+  assert.deepEqual((await ler(c.token, "retornos?select=boas,criado_por")), [{ boas: 4, criado_por: null }]);
+});
+
+test("excluir o dono exige o nome e apaga a confecção com a equipe, mesmo vencida", async () => {
+  const c = await clienteNovo("Ateliê de Saída");
+  const [maria, dupla] = await Promise.all([daEquipe(c), daEquipe(c, "Dupla")]);
+  const id = c.empresa.id;
+  const f = await certo(faccao(c.token, id, "F"));
+  const l = await certo(novoLote(c.token, id, "M", 10));
+  const r = await certo(rpc(c.token, "criar_remessa", { p_faccao_id: f, p_lote_id: l, p_quantidade: 10, p_preco_centavos: 100, p_prazo: dia(5), p_chave: randomUUID() }));
+  await certo(voltar(r, 10, 0, randomUUID(), c.token));
+  await certo(rpc(c.token, "encerrar_remessa", { p_remessa_id: r }));
+  await certo(rpc(c.token, "gerar_acerto", { p_faccao_id: f }));
+  await certo(pagar(id));
+  await certo(rpc(c.token, "mudar_acesso", { p_empresa_id: id, p_user_id: dupla.id, p_ativo: false }));
+  await certo(rpc(dupla.token, "usar_convite", { p_codigo: await convidar("Dupla") }));
+  await vencer(id);
+  await certo(pedirExclusao(c, c.id));
+  for (const p_confirmacao of [undefined, "", "Outro nome"])
+    assert.equal((await recusa(rpc(adm.token, "excluir_pessoa", { p_user_id: c.id, p_confirmacao }), /Digite o nome da confecção/)).hint, "confirmacao");
+  assert.ok(await existe(c.id));
+  await certo(rpc(adm.token, "excluir_pessoa", { p_user_id: c.id, p_confirmacao: " ateliê de saída " }));
+  assert.deepEqual([await existe(c.id), await existe(maria.id), await existe(dupla.id)], [false, false, true]);
+  assert.equal(await clientes(id), undefined);
+  assert.deepEqual(await ler("servico", `pedidos?id=eq.${c.pedido.id}`), []);
+  assert.equal((await ler(dupla.token, "membros?select=empresa_id")).length > 0, true);
+});
+
+test("uma conta solta pode ser excluída, e a da administração não", async () => {
+  const solta = await conta("solta");
+  await certo(rpc(adm.token, "excluir_pessoa", { p_user_id: solta.id }));
+  assert.equal(await existe(solta.id), false);
+  await recusa(rpc(adm.token, "excluir_pessoa", { p_user_id: adm.id }), /administração não pode ser excluída/);
+  assert.ok(await existe(adm.id));
+});
+
+test("a administração vê os pagamentos da confecção, com os desfeitos", async () => {
+  const { empresa: e } = await clienteNovo();
+  await certo(pagar(e.id));
+  await certo(rpc(adm.token, "desfazer_pagamento", { p_pagamento_id: (await clientes(e.id)).ultimo_id }));
+  await certo(pagar(e.id, { p_meses: 2 }));
+  const lista = await certo(rpc(adm.token, "pagamentos_de", { p_empresa_id: e.id }));
+  assert.deepEqual(lista.map((p) => [p.valor_centavos, p.meses, p.desfeito_em !== null]), [[9900, 2, false], [9900, 1, true]]);
+});
+
+test("a conta da administração não abre por link de e-mail, e as outras sim", async () => {
+  const token = async (email, caminho) => {
+    await certo(pedir(null, "POST", `/auth/v1/${caminho}`, { email, create_user: false }));
+    for (let i = 0; i < 50; i++) {
+      const { messages } = await (await fetch(`${process.env.MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
+      if (messages.length) return /token=([^&\s)]+)/.exec((await (await fetch(`${process.env.MAILPIT_URL}/api/v1/message/${messages[0].ID}`)).json()).Text)[1];
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    throw new Error("o e-mail não chegou");
+  };
+  const abrir = async (id, caminho, tipo) => {
+    const t = await token(await emailDe(id), caminho);
+    return (await fetch(`${API_URL}/auth/v1/verify?type=${tipo}&token=${t}`, { redirect: "manual" })).headers.get("location");
+  };
+  const outroAdm = await conta("adm2");
+  await certo(rpc("servico", "tornar_administrador", { p_user_id: outroAdm.id }));
+  assert.match(await abrir(adm.id, "recover", "recovery"), /error/);
+  assert.match(await abrir(outroAdm.id, "otp", "magiclink"), /error/);
+  assert.match(await abrir((await conta("esquecida")).id, "recover", "recovery"), /access_token/);
+  assert.match(await abrir((await conta("esquecida")).id, "otp", "magiclink"), /access_token/);
 });
 
 test("senha nova: o dono troca a da equipe, a administração troca a do dono, e mais ninguém", async () => {
   const c = await clienteNovo();
   const pessoa = await conta("maria", await convidar("Maria", c.token, c.empresa.id));
-  const emailDe = async (id) => (await certo(pedir("servico", "GET", `/auth/v1/admin/users/${id}`))).email;
   const entrar = async (id, password) => pedir(null, "POST", "/auth/v1/token?grant_type=password", { email: await emailDe(id), password });
   const trocar = (token, p_user_id, p_senha = "outra-senha-1") => rpc(token, "nova_senha", { p_user_id, p_senha });
   await certo(trocar(c.token, pessoa.id));
@@ -541,7 +647,7 @@ test("senha nova: o dono troca a da equipe, a administração troca a do dono, e
     await recusa(trocar(token, id), /Não dá para trocar a senha desta conta/);
   await certo(rpc("servico", "tornar_administrador", { p_user_id: pessoa.id }));
   await recusa(trocar(c.token, pessoa.id), /Não dá para trocar/);
-  await certo(rpc(adm.token, "tirar_administrador", { p_user_id: pessoa.id }));
+  await certo(pedir("servico", "DELETE", `/rest/v1/administradores?user_id=eq.${pessoa.id}`));
   await certo(rpc(c.token, "mudar_acesso", { p_empresa_id: c.empresa.id, p_user_id: pessoa.id, p_ativo: false }));
   await recusa(trocar(c.token, pessoa.id), /Não dá para trocar/);
   await recusa(trocar(null, pessoa.id), /permission denied/);

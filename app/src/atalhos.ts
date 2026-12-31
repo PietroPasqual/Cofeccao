@@ -38,10 +38,10 @@ function usar(tipo: Atalho) {
   location.hash = "remessas";
 }
 
-export function useAtalhos() {
+export function useAtalhos(valem: boolean) {
   const [ligados, setLigados] = useState(() => !guardado.ler());
   useEffect(() => {
-    if (!ligados) return;
+    if (!ligados || !valem) return;
     const ouvir = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return;
       if ((e.target as Element).closest("input, select, textarea") || document.querySelector("dialog[open]")) return;
@@ -52,7 +52,7 @@ export function useAtalhos() {
     };
     addEventListener("keydown", ouvir);
     return () => removeEventListener("keydown", ouvir);
-  }, [ligados]);
+  }, [ligados, valem]);
   return {
     ligados,
     trocar: () => {

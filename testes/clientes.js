@@ -69,22 +69,34 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     const emailAdm = `adm-${marca}@exemplo.test`;
     const convite = await chamar("/rest/v1/rpc/convidar_dono", { p_nome: "Administração" });
     const { user } = await chamar("/auth/v1/signup", { email: emailAdm, password: senha, data: { convite } }, PUBLISHABLE_KEY);
-    const adm = await abrir();
-    await passo("quem não é da administração não vê clientes", adm, async () => {
-      await entrar(adm, emailAdm);
-      await adm.ver("Como se chama sua confecção?");
-      await adm.campo("Nome da confecção").fill(`Nossa ${marca}`);
-      await adm.tocar("Começar");
-      await adm.ver("Cadastre a facção que vai receber as peças.");
-      assert.equal(await adm.p.getByRole("link", { name: "Clientes" }).count(), 0);
-      await adm.p.goto(`${ENDERECO}/#clientes`);
-      await adm.ver("Cadastre a facção que vai receber as peças.");
-    });
     await chamar("/rest/v1/rpc/tornar_administrador", { p_user_id: user.id });
+    const adm = await abrir();
+    const menu = async (name) => {
+      await adm.p.waitForTimeout(PAUSA);
+      await adm.p.getByRole("navigation").getByRole("link", { name }).click();
+      await adm.p.getByRole("heading", { level: 1, name }).waitFor();
+    };
+    const naLista = (texto) => adm.p.getByRole("listitem").filter({ has: adm.p.getByRole("heading", { name: texto }) });
+    const confirmar = async (name) => {
+      await adm.p.waitForTimeout(PAUSA);
+      await adm.p.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+    };
+    const abrirConfeccao = async (qual = nome) => {
+      await menu("Confecções");
+      await adm.campo("Buscar confecção ou dono").fill(qual);
+      await adm.p.waitForTimeout(PAUSA);
+      await adm.p.getByRole("link", { name: qual }).click();
+      await adm.p.getByRole("heading", { level: 1, name: qual }).waitFor();
+    };
+    await passo("a conta da administração entra na versão dela, sem as telas da confecção", adm, async () => {
+      await entrar(adm, emailAdm);
+      await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
+      assert.deepEqual(await adm.p.getByRole("navigation").getByRole("link").evaluateAll((l) => l.map((x) => x.getAttribute("href"))), ["#pedidos", "#confeccoes", "#pessoas", "#ajustes"]);
+      await adm.p.goto(`${ENDERECO}/#remessas`);
+      await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
+    });
     await passo("administração preenche os dados de cobrança", adm, async () => {
-      await adm.p.goto(`${ENDERECO}/#inicio`);
-      await adm.p.reload();
-      await adm.p.getByRole("link", { name: "Clientes", exact: true }).click();
+      await menu("Ajustes");
       await adm.tocar("Editar dados de cobrança");
       await adm.campo("WhatsApp de vocês").fill("12");
       await adm.tocar("Salvar");
@@ -94,6 +106,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await adm.campo("Valor por mês").fill("99,00");
       await adm.tocar("Salvar");
       await adm.ver("Dados de cobrança salvos");
+      await adm.ver("pix@exemplo.test");
     });
 
     const cli = await abrir();
@@ -117,9 +130,10 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     const emailCli = `cli-${marca}@exemplo.test`;
     let provisoria;
     await passo("administração vê o pedido e cria o e-mail e a senha", adm, async () => {
-      await adm.p.goto(`${ENDERECO}/#inicio`);
       await adm.p.reload();
-      await adm.p.getByRole("link", { name: "Ver pedidos" }).click();
+      await menu(/^Pedidos/);
+      await adm.p.locator("nav .novos").waitFor();
+      await naLista(nome).getByText("Novo", { exact: true }).waitFor();
       await adm.tocar(`Liberar acesso de ${nome}`);
       assert.equal(await adm.campo("E-mail").inputValue(), emailCli);
       provisoria = await adm.campo("Senha").inputValue();
@@ -146,6 +160,10 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await cli.tocar("Salvar facção");
       await cli.ver("Cadastrar primeiro lote");
       assert.equal(await cli.botao("Como pagar").count(), 0);
+      await cli.p.goto(`${ENDERECO}/#confeccoes`);
+      await cli.botao("Cadastrar primeiro lote").waitFor();
+      assert.equal(await cli.p.getByRole("link", { name: "Pessoas" }).count(), 0);
+      await cli.p.goto(`${ENDERECO}/#inicio`);
     });
     await passo("cadastrar cliente sem pedido e mandar só o convite", adm, async () => {
       await adm.tocar("Voltar");
@@ -166,21 +184,17 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await bia.botao("Cadastrar primeira facção").waitFor();
       await bia.p.context().close();
     });
-    const opcoes = async () => {
-      const mais = adm.botao(`Mais opções de ${nome}`);
-      if (await mais.count()) await mais.click();
-    };
     const mudar = async (dias) => {
-      await opcoes();
-      await adm.tocar(`Mudar vencimento de ${nome}`);
+      await adm.tocar("Mudar vencimento");
       await adm.campo("Liberado até").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + dias * 86_400_000)));
       await adm.tocar("Salvar data");
       await adm.ver("Vencimento mudado");
     };
     await passo("perto de vencer, o dono é avisado", cli, async () => {
-      await adm.p.goto(`${ENDERECO}/#clientes`);
       await adm.p.reload();
-      await adm.ver("Teste grátis, ainda não pagou");
+      await abrirConfeccao();
+      await adm.ver("Teste grátis, ainda não pagou.");
+      await adm.ver("Em teste");
       await mudar(3);
       await cli.p.reload();
       await cli.ver(/Seu acesso vai até/);
@@ -213,18 +227,17 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       assert.match(texto, /venceu em .*R\$\s99,00 por mês, no Pix pix@exemplo\.test\./);
     });
     await passo("registrar o Pix libera, e um toque errado pode ser desfeito", adm, async () => {
-      await adm.tocar(`Registrar pagamento de ${nome}`);
+      await adm.tocar("Registrar pagamento");
       assert.equal(await adm.campo("Valor recebido").inputValue(), "99,00");
       await adm.tocar("Liberar acesso");
       await adm.ver(/Acesso liberado até/);
-      await opcoes();
       await adm.tocar(`Desfazer pagamento de ${nome}`);
-      await adm.p.waitForTimeout(PAUSA);
-      await adm.p.getByRole("dialog").getByRole("button", { name: "Desfazer pagamento" }).click();
+      await confirmar("Desfazer pagamento");
       await adm.ver("Pagamento desfeito");
-      await adm.tocar(`Registrar pagamento de ${nome}`);
+      await adm.tocar("Registrar pagamento");
       await adm.tocar("Liberar acesso");
-      await adm.ver(/Último pagamento/);
+      await adm.ver("Em dia");
+      await adm.ver("Desfeito");
     });
     await passo("depois de pagar, o cliente volta a lançar", cli, async () => {
       await cli.p.reload();
@@ -237,8 +250,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       assert.equal(await cli.botao("Como pagar").count(), 0);
     });
     await passo("administração troca a senha do cliente", adm, async () => {
-      await opcoes();
-      await adm.tocar(`Senha nova de ${nome}`);
+      await adm.tocar("Senha nova de Ana");
       await adm.campo("Senha").fill("senha-nova-1");
       await adm.tocar("Salvar senha");
       await adm.campo("E-mail para entrar").waitFor();
@@ -247,29 +259,90 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       const texto = await adm.p.evaluate(() => navigator.clipboard.readText());
       assert.ok(texto.includes("senha-nova-1") && texto.includes(emailCli));
     });
-    await passo("administrador novo entra direto nos clientes, e pode ser tirado", adm, async () => {
-      await adm.tocar("Adicionar administrador");
-      await adm.campo("Nome").fill(`Sócio ${marca}`);
-      await adm.campo("E-mail").fill(`socio-${marca}@exemplo.test`);
-      await adm.campo("Senha").fill(senha);
-      await adm.tocar("Adicionar");
-      await adm.campo("E-mail para entrar").waitFor();
-      const socio = await abrir();
-      await entrar(socio, `socio-${marca}@exemplo.test`);
-      await socio.p.getByRole("heading", { level: 1, name: "Clientes" }).waitFor();
-      assert.equal(await socio.p.getByRole("navigation").count(), 0);
-      await adm.tocar("Voltar");
-      await adm.tocar(`Tirar Sócio ${marca}`);
-      await adm.p.waitForTimeout(PAUSA);
-      await adm.p.getByRole("dialog").getByRole("button", { name: "Tirar", exact: true }).click();
-      await adm.ver("Administrador tirado");
-      await socio.p.reload();
-      await socio.ver("Você não tem acesso a nenhuma confecção");
-      await socio.p.context().close();
+    const maria = `Maria ${marca}`;
+    const emailMaria = `maria-${marca}@exemplo.test`;
+    await passo("dono pede a exclusão de alguém da equipe, e pode desistir", cli, async () => {
+      await cli.p.goto(ENDERECO);
+      await cli.p.evaluate(() => localStorage.clear());
+      await cli.p.goto(ENDERECO);
+      await cli.campo("E-mail").fill(emailCli);
+      await cli.campo("Senha").fill("senha-nova-1");
+      await cli.tocar("Entrar");
+      await cli.p.getByRole("navigation").getByRole("link", { name: "Cadastros" }).click();
+      await cli.p.getByRole("link", { name: "Equipe" }).click();
+      await cli.tocar("Adicionar pessoa");
+      await cli.campo("Nome").fill(maria);
+      await cli.campo("E-mail (se tiver)").fill(emailMaria);
+      await cli.campo("Senha").fill(senha);
+      await cli.tocar("Criar acesso");
+      await cli.campo("E-mail para entrar").waitFor();
+      await cli.tocar("Voltar");
+      const pedirExclusao = async () => {
+        await cli.tocar(`Pedir exclusão de ${maria}`);
+        await cli.ver("O que a pessoa lançou continua na confecção.");
+        await cli.p.waitForTimeout(PAUSA);
+        await cli.p.getByRole("dialog").getByRole("button", { name: "Pedir exclusão", exact: true }).click();
+        await cli.botao(`Desistir da exclusão de ${maria}`).waitFor();
+      };
+      await pedirExclusao();
+      await cli.tocar(`Desistir da exclusão de ${maria}`);
+      await cli.botao(`Pedir exclusão de ${maria}`).waitFor();
+      await pedirExclusao();
+      await cli.ver("Exclusão pedida");
     });
-    await passo("tela de clientes no computador", adm, async () => {
+    await passo("administração vê quem é a pessoa e pode manter a conta", adm, async () => {
+      await menu("Pessoas");
+      await adm.p.reload();
+      await adm.campo("Buscar pessoa ou confecção").fill(marca);
+      await naLista(maria).getByRole("link", { name: nome }).waitFor();
+      await naLista(maria).getByText("Nunca entrou").or(naLista(maria).getByText("Último acesso hoje")).waitFor();
+      await menu(/^Pedidos/);
+      await naLista(maria).getByText(`Equipe de ${nome}`).waitFor();
+      await adm.tocar(`Manter a conta de ${maria}`);
+      await confirmar("Manter a conta");
+      await adm.ver("Conta mantida");
+      assert.equal(await naLista(maria).count(), 0);
+    });
+    await passo("administração exclui a pessoa, e ela não entra mais", adm, async () => {
+      await cli.p.reload();
+      await cli.tocar(`Pedir exclusão de ${maria}`);
+      await cli.p.waitForTimeout(PAUSA);
+      await cli.p.getByRole("dialog").getByRole("button", { name: "Pedir exclusão", exact: true }).click();
+      await cli.ver("Exclusão pedida");
+      await adm.p.reload();
+      await adm.tocar(`Excluir ${maria}`);
+      await confirmar("Excluir conta");
+      await adm.ver("Conta excluída");
+      const m = await abrir();
+      await entrar(m, emailMaria);
+      await m.ver("E-mail ou senha não conferem.");
+      await m.p.context().close();
+    });
+    await passo("dono pede para sair, e a confecção só some com o nome digitado", adm, async () => {
+      await cli.p.reload();
+      await cli.tocar("Pedir exclusão de Ana");
+      await cli.ver("A confecção inteira será apagada:");
+      await cli.p.waitForTimeout(PAUSA);
+      await cli.p.getByRole("dialog").getByRole("button", { name: "Pedir exclusão", exact: true }).click();
+      await cli.ver("Exclusão pedida");
+      await adm.p.reload();
+      await naLista(nome).getByText("Confecção inteira").waitFor();
+      await adm.tocar(`Excluir ${nome}`);
+      await adm.campo(`Para confirmar, digite ${nome}`).fill("outro nome");
+      await confirmar("Excluir tudo");
+      await adm.ver("Digite o nome da confecção igual ao que está na tela.");
+      await adm.campo(`Para confirmar, digite ${nome}`).fill(nome);
+      await confirmar("Excluir tudo");
+      await adm.ver("Confecção excluída");
+      await cli.p.reload();
+      await cli.ver(/Você não tem acesso a nenhuma confecção|Entrar/);
+      await menu("Confecções");
+      await adm.campo("Buscar confecção ou dono").fill(nome);
+      await adm.ver(`Nada com “${nome}” aqui.`);
+    });
+    await passo("telas da administração no computador", adm, async () => {
       await adm.p.setViewportSize({ width: 1280, height: 800 });
-      await adm.p.waitForTimeout(300);
+      await abrirConfeccao(`Bia ${marca}`);
     });
     assert.deepEqual(erros, []);
     console.log("Pedidos, teste grátis e pagamento sem erros");
