@@ -95,16 +95,38 @@ O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada
 
 O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
 
-Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
+Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. A montagem copia os mesmos para `_headers`, o arquivo que a Cloudflare lê. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
 
 O botão "Testar sem conta" abre o sistema em `/?exemplo` com dados inventados. Ele usa as regras de `prototipo/regras.js`, roda só no aparelho da pessoa e não chama o Supabase.
+
+### Mudar para a Cloudflare
+
+O projeto está pronto para o Cloudflare Pages, que não proíbe uso comercial no plano gratuito. O site da Vercel continua no ar até a troca.
+
+1. No [painel da Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), escolha Create application, depois Pages e Import an existing Git repository, e selecione este repositório
+2. Preencha:
+
+| Campo | Valor |
+| --- | --- |
+| Project name | `alinhavo` (vira o endereço, se estiver livre) |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | `app` |
+| Variável `VITE_SUPABASE_URL` | `https://meqjwbkjxwarnxlogwgv.supabase.co` |
+| Variável `VITE_SUPABASE_CHAVE` | a chave que começa com `sb_publishable_`, em Project Settings, API Keys, no Supabase |
+
+3. No Supabase, em Authentication, URL Configuration, acrescente o endereço novo em Redirect URLs. Na hora da troca, coloque o mesmo endereço em Site URL
+4. Confira o endereço novo e só depois desligue o projeto da Vercel
 
 ## Falta para ter clientes
 
 - Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, então a confirmação está desligada na versão de teste
 - Cópia de segurança diária e registro de erros
 - Ligar o captcha no login
-- Passar para planos pagos: o gratuito da Vercel não permite uso comercial, e o do Supabase pausa sem uso e não tem backup para baixar
+- Mudar o site para a Cloudflare ou pagar a Vercel, que não permite uso comercial no plano gratuito
+- Passar o Supabase para o plano pago: o gratuito pausa sem uso e não tem backup para baixar
 - Tirar o `noindex` de `app/vercel.json`, para o site aparecer no Google
 
 ## Falta no produto

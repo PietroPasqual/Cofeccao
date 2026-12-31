@@ -48,7 +48,7 @@ async function testar(env) {
       await new Promise((ok) => setTimeout(ok, 200));
     }
     const resultados = await Promise.all([
-      rodar("Regras do protótipo e banco", ["--test", "testes/regras.test.js", "testes/banco.test.js"], env),
+      rodar("Regras do protótipo, banco e hospedagem", ["--test", "testes/regras.test.js", "testes/banco.test.js", "testes/site.test.js"], env),
       rodar("Uso do aplicativo", ["testes/app.js"], env),
       rodar("Uso sem conta", ["testes/exemplo.js"], env),
       rodar("Pedidos, teste grátis e pagamento", ["testes/clientes.js"], env),
