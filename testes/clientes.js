@@ -82,9 +82,10 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     });
     await chamar("/rest/v1/rpc/tornar_administrador", { p_user_id: user.id });
     await passo("administração preenche os dados de cobrança", adm, async () => {
+      await adm.p.goto(`${ENDERECO}/#inicio`);
       await adm.p.reload();
       await adm.p.getByRole("link", { name: "Clientes", exact: true }).click();
-      await adm.tocar("Dados de cobrança");
+      await adm.tocar("Editar dados de cobrança");
       await adm.campo("WhatsApp de vocês").fill("12");
       await adm.tocar("Salvar");
       await adm.ver("Digite o WhatsApp com DDD.");
@@ -108,36 +109,69 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await cli.ver("Digite o WhatsApp com DDD.");
       await cli.campo("WhatsApp").fill(zap);
       await cli.tocar("Pedir acesso");
+      await cli.ver("Digite o e-mail completo.");
+      await cli.campo("E-mail").fill(`cli-${marca}@exemplo.test`);
+      await cli.tocar("Pedir acesso");
       await cli.ver("Pedido enviado.");
     });
-    let link;
-    await passo("administração vê o pedido e libera o teste", adm, async () => {
+    const emailCli = `cli-${marca}@exemplo.test`;
+    let provisoria;
+    await passo("administração vê o pedido e cria o e-mail e a senha", adm, async () => {
       await adm.p.goto(`${ENDERECO}/#inicio`);
       await adm.p.reload();
       await adm.p.getByRole("link", { name: "Ver pedidos" }).click();
-      await adm.tocar(`Liberar teste de ${nome}`);
-      link = await adm.campo("Link do convite").inputValue();
+      await adm.tocar(`Liberar acesso de ${nome}`);
+      assert.equal(await adm.campo("E-mail").inputValue(), emailCli);
+      provisoria = await adm.campo("Senha").inputValue();
+      assert.match(provisoria, /^[a-z0-9]{5}-[a-z0-9]{5}$/);
+      await adm.campo("E-mail").fill(emailAdm);
+      await adm.tocar("Criar acesso");
+      await adm.ver("Já existe uma conta com este e-mail.");
+      await adm.campo("E-mail").fill(emailCli);
+      await adm.tocar("Criar acesso");
+      await adm.campo("E-mail para entrar").waitFor();
       await adm.p.waitForTimeout(PAUSA);
       const { numero, texto } = await adm.conversa(() => adm.botao("Mandar no WhatsApp").click());
       assert.equal(numero, `55${zap}`);
-      assert.ok(texto.includes(link) && texto.includes("14 dias grátis"));
-      await adm.ver("Convite criado, ainda não entrou");
+      assert.ok(texto.includes(emailCli) && texto.includes(provisoria));
     });
-    const emailCli = `cli-${marca}@exemplo.test`;
-    await passo("cliente cria a senha e já entra na confecção, com uso total", cli, async () => {
-      await cli.p.goto(link);
+    await passo("cliente entra com a senha recebida, com uso total", cli, async () => {
+      await cli.p.goto(ENDERECO);
       await cli.p.reload();
-      await cli.ver("São 14 dias grátis, com tudo funcionando.");
       await cli.campo("E-mail").fill(emailCli);
-      await cli.campo("Senha").fill(senha);
-      await cli.tocar("Criar meu acesso");
+      await cli.campo("Senha").fill(provisoria);
+      await cli.tocar("Entrar");
       await cli.tocar("Cadastrar primeira facção");
       await cli.campo("Nome").fill("Facção Boa");
       await cli.tocar("Salvar facção");
       await cli.ver("Cadastrar primeiro lote");
       assert.equal(await cli.botao("Como pagar").count(), 0);
     });
+    await passo("cadastrar cliente sem pedido e mandar só o convite", adm, async () => {
+      await adm.tocar("Voltar");
+      await adm.tocar("Cadastrar cliente");
+      await adm.campo("Nome do dono").fill("Bia");
+      await adm.campo("Nome da confecção").fill(`Bia ${marca}`);
+      await adm.campo("WhatsApp").fill("(11) 96666-5555");
+      await adm.tocar("Mandar convite");
+      const link = await adm.campo("Link do convite").inputValue();
+      await adm.tocar("Voltar");
+      await adm.ver("Convite criado, ainda não entrou");
+      const bia = await abrir();
+      await bia.p.goto(link);
+      await bia.ver("São 14 dias grátis, com tudo funcionando.");
+      await bia.campo("E-mail").fill(`bia-${marca}@exemplo.test`);
+      await bia.campo("Senha").fill(senha);
+      await bia.tocar("Criar meu acesso");
+      await bia.botao("Cadastrar primeira facção").waitFor();
+      await bia.p.context().close();
+    });
+    const opcoes = async () => {
+      const mais = adm.botao(`Mais opções de ${nome}`);
+      if (await mais.count()) await mais.click();
+    };
     const mudar = async (dias) => {
+      await opcoes();
       await adm.tocar(`Mudar vencimento de ${nome}`);
       await adm.campo("Liberado até").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + dias * 86_400_000)));
       await adm.tocar("Salvar data");
@@ -183,6 +217,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       assert.equal(await adm.campo("Valor recebido").inputValue(), "99,00");
       await adm.tocar("Liberar acesso");
       await adm.ver(/Acesso liberado até/);
+      await opcoes();
       await adm.tocar(`Desfazer pagamento de ${nome}`);
       await adm.p.waitForTimeout(PAUSA);
       await adm.p.getByRole("dialog").getByRole("button", { name: "Desfazer pagamento" }).click();
@@ -200,6 +235,37 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await cli.tocar("Salvar lote");
       await cli.ver("Lote salvo");
       assert.equal(await cli.botao("Como pagar").count(), 0);
+    });
+    await passo("administração troca a senha do cliente", adm, async () => {
+      await opcoes();
+      await adm.tocar(`Senha nova de ${nome}`);
+      await adm.campo("Senha").fill("senha-nova-1");
+      await adm.tocar("Salvar senha");
+      await adm.campo("E-mail para entrar").waitFor();
+      await adm.tocar("Copiar mensagem");
+      await adm.ver("Mensagem copiada.");
+      const texto = await adm.p.evaluate(() => navigator.clipboard.readText());
+      assert.ok(texto.includes("senha-nova-1") && texto.includes(emailCli));
+    });
+    await passo("administrador novo entra direto nos clientes, e pode ser tirado", adm, async () => {
+      await adm.tocar("Adicionar administrador");
+      await adm.campo("Nome").fill(`Sócio ${marca}`);
+      await adm.campo("E-mail").fill(`socio-${marca}@exemplo.test`);
+      await adm.campo("Senha").fill(senha);
+      await adm.tocar("Adicionar");
+      await adm.campo("E-mail para entrar").waitFor();
+      const socio = await abrir();
+      await entrar(socio, `socio-${marca}@exemplo.test`);
+      await socio.p.getByRole("heading", { level: 1, name: "Clientes" }).waitFor();
+      assert.equal(await socio.p.getByRole("navigation").count(), 0);
+      await adm.tocar("Voltar");
+      await adm.tocar(`Tirar Sócio ${marca}`);
+      await adm.p.waitForTimeout(PAUSA);
+      await adm.p.getByRole("dialog").getByRole("button", { name: "Tirar", exact: true }).click();
+      await adm.ver("Administrador tirado");
+      await socio.p.reload();
+      await socio.ver("Você não tem acesso a nenhuma confecção");
+      await socio.p.context().close();
     });
     await passo("tela de clientes no computador", adm, async () => {
       await adm.p.setViewportSize({ width: 1280, height: 800 });

@@ -1,8 +1,9 @@
 alter table public.empresas add column acesso_ate date;
-alter table public.convites add column confeccao text check (length(confeccao) <= 80);
+alter table public.convites add column confeccao text check (length(confeccao) <= 80), add column administrador text check (length(administrador) <= 200);
 
 create table public.administradores (
-  user_id uuid primary key references auth.users on delete cascade
+  user_id uuid primary key references auth.users on delete cascade,
+  nome text check (length(nome) <= 80)
 );
 
 create table public.pedidos (
@@ -10,6 +11,7 @@ create table public.pedidos (
   nome text not null check (nome ~ '[[:alnum:]]' and length(nome) <= 80),
   confeccao text not null check (confeccao ~ '[[:alnum:]]' and length(confeccao) <= 80),
   whatsapp text not null check (whatsapp ~ '^\d{10,11}$'),
+  email text check (length(email) <= 200),
   chave uuid not null unique,
   convite uuid references public.convites on delete set null,
   criado_em timestamptz not null default now()
@@ -102,7 +104,8 @@ declare
   c public.convites;
 begin
   select * into c from public.convites where codigo = p_codigo for update;
-  if not found or c.usado_em is not null or c.vale_ate < now() then
+  if not found or c.usado_em is not null or c.vale_ate < now()
+    or c.administrador <> (select lower(u.email) from auth.users u where u.id = p_usuario) then
     perform interno.recusar('Este convite não vale mais. Peça outro a quem convidou você.');
   end if;
   update public.convites set usado_em = now(), usado_por = p_usuario where codigo = c.codigo;
@@ -110,6 +113,8 @@ begin
     insert into public.membros (empresa_id, user_id, papel, nome) values (c.empresa_id, p_usuario, 'operador', c.nome)
     on conflict (empresa_id, user_id) do update set ativo = true, nome = excluded.nome;
     perform interno.registrar_evento(c.empresa_id, null, 'convite_usado', jsonb_build_object('nome', c.nome, 'user_id', p_usuario));
+  elsif c.administrador is not null then
+    insert into public.administradores (user_id, nome) values (p_usuario, c.nome) on conflict do nothing;
   elsif c.confeccao is not null then
     perform interno.abrir_confeccao(p_usuario, c.confeccao, c.nome);
   end if;
@@ -150,26 +155,35 @@ language sql stable security definer set search_path = '' as
 $$
   select jsonb_build_object('nome', c.nome, 'dono', c.empresa_id is null,
     'confeccao', coalesce(c.confeccao, (select e.nome from public.empresas e where e.id = c.empresa_id)))
-  from public.convites c where c.codigo = p_codigo and c.usado_em is null and c.vale_ate >= now()
+  from public.convites c where c.codigo = p_codigo and c.usado_em is null and c.vale_ate >= now() and c.administrador is null
+$$;
+
+create or replace function interno.pode_abrir_confeccao() returns boolean
+language sql stable security definer set search_path = '' as
+$$
+  select not exists (select 1 from public.membros m where m.user_id = (select auth.uid()))
+    and exists (select 1 from public.convites c where c.usado_por = (select auth.uid()) and c.empresa_id is null and c.administrador is null)
 $$;
 
 create function interno.telefone(p_texto text) returns text
 language sql immutable set search_path = '' as
 $$ select regexp_replace(regexp_replace(coalesce(p_texto, ''), '\D', '', 'g'), '^55(\d{10,11})$', '\1') $$;
 
-create function public.pedir_acesso(p_nome text, p_confeccao text, p_whatsapp text, p_chave uuid) returns void
+create function interno.criar_pedido(p_nome text, p_confeccao text, p_whatsapp text, p_email text, p_chave uuid) returns uuid
 language plpgsql security definer set search_path = '' as
 $$
 declare
   v_nome text := coalesce(btrim(p_nome), '');
   v_confeccao text := coalesce(btrim(p_confeccao), '');
   v_whatsapp text := interno.telefone(p_whatsapp);
+  v_email text := nullif(lower(btrim(p_email)), '');
+  v_id uuid;
 begin
   if p_chave is null then
     perform interno.recusar('Falta a chave de envio.');
   end if;
   if v_nome !~ '[[:alnum:]]' or length(v_nome) > 80 then
-    perform interno.recusar('Digite seu nome, com até 80 letras.', 'nome');
+    perform interno.recusar('Digite o nome, com até 80 letras.', 'nome');
   end if;
   if v_confeccao !~ '[[:alnum:]]' or length(v_confeccao) > 80 then
     perform interno.recusar('Digite o nome da confecção, com até 80 letras.', 'confeccao');
@@ -177,15 +191,118 @@ begin
   if v_whatsapp !~ '^\d{10,11}$' then
     perform interno.recusar('Digite o WhatsApp com DDD.', 'whatsapp');
   end if;
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or length(v_email) > 200 then
+    perform interno.recusar('Digite o e-mail completo.', 'email');
+  end if;
+  insert into public.pedidos (nome, confeccao, whatsapp, email, chave) values (v_nome, v_confeccao, v_whatsapp, v_email, p_chave)
+  on conflict (chave) do nothing returning id into v_id;
+  return coalesce(v_id, (select id from public.pedidos where chave = p_chave));
+end
+$$;
+
+create function public.pedir_acesso(p_nome text, p_confeccao text, p_whatsapp text, p_email text, p_chave uuid) returns void
+language plpgsql security definer set search_path = '' as
+$$
+begin
   perform pg_advisory_xact_lock(hashtextextended('pedir_acesso', 0));
-  if exists (select 1 from public.pedidos where chave = p_chave or (whatsapp = v_whatsapp and convite is null)) then
+  if exists (select 1 from public.pedidos where chave = p_chave or (whatsapp = interno.telefone(p_whatsapp) and convite is null)) then
     return;
   end if;
   if (select count(*) from public.pedidos where criado_em > now() - interval '1 hour') >= 30
     or (select count(*) from public.pedidos where convite is null) >= 300 then
     perform interno.recusar('Recebemos muitos pedidos agora. Tente de novo mais tarde.');
   end if;
-  insert into public.pedidos (nome, confeccao, whatsapp, chave) values (v_nome, v_confeccao, v_whatsapp, p_chave);
+  perform interno.criar_pedido(p_nome, p_confeccao, p_whatsapp, coalesce(nullif(btrim(p_email), ''), '-'), p_chave);
+end
+$$;
+
+create function public.cadastrar_cliente(p_nome text, p_confeccao text, p_whatsapp text, p_email text, p_chave uuid) returns uuid
+language plpgsql security definer set search_path = '' as
+$$
+begin
+  perform interno.exigir_administrador();
+  return interno.criar_pedido(p_nome, p_confeccao, p_whatsapp, p_email, p_chave);
+end
+$$;
+
+create function public.administradores() returns table (id uuid, nome text, email text)
+language plpgsql stable security definer set search_path = '' as
+$$
+begin
+  perform interno.exigir_administrador();
+  return query
+    select u.id, coalesce(a.nome, (select m.nome from public.membros m where m.user_id = u.id order by m.empresa_id limit 1)), u.email::text
+    from public.administradores a join auth.users u on u.id = a.user_id order by 2, 3;
+end
+$$;
+
+create function public.convidar_administrador(p_nome text, p_email text) returns uuid
+language plpgsql security definer set search_path = '' as
+$$
+declare
+  v_nome text := coalesce(btrim(p_nome), '');
+  v_email text := coalesce(lower(btrim(p_email)), '');
+  v_usuario uuid;
+  v_codigo uuid;
+begin
+  perform interno.exigir_administrador();
+  if v_nome !~ '[[:alnum:]]' or length(v_nome) > 80 then
+    perform interno.recusar('Digite o nome, com até 80 letras.', 'nome');
+  end if;
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or length(v_email) > 200 then
+    perform interno.recusar('Digite o e-mail completo.', 'email');
+  end if;
+  select id into v_usuario from auth.users where lower(email) = v_email;
+  if not found then
+    insert into public.convites (nome, administrador, criado_por, vale_ate) values (v_nome, v_email, auth.uid(), now() + interval '10 minutes') returning codigo into v_codigo;
+    return v_codigo;
+  end if;
+  if not exists (
+    select 1 from public.membros eu join public.membros m using (empresa_id)
+    where eu.user_id = auth.uid() and eu.ativo and m.user_id = v_usuario and m.ativo
+  ) then
+    perform interno.recusar('Já existe uma conta com este e-mail, fora da sua confecção. Use outro e-mail.', 'email');
+  end if;
+  insert into public.administradores (user_id, nome) values (v_usuario, v_nome) on conflict do nothing;
+  return null;
+end
+$$;
+
+create function public.nova_senha(p_user_id uuid, p_senha text) returns void
+language plpgsql security definer set search_path = '' as
+$$
+declare
+  m public.membros;
+begin
+  select * into m from public.membros where user_id = p_user_id and ativo;
+  if not found or p_user_id = auth.uid()
+    or exists (select 1 from public.administradores where user_id = p_user_id)
+    or exists (select 1 from public.membros where user_id = p_user_id and ativo and empresa_id <> m.empresa_id)
+    or not (case m.papel
+      when 'dono' then interno.eh_administrador()
+      else exists (select 1 from public.membros d where d.empresa_id = m.empresa_id and d.user_id = auth.uid() and d.papel = 'dono' and d.ativo)
+    end) then
+    perform interno.recusar('Não dá para trocar a senha desta conta.');
+  end if;
+  if coalesce(length(p_senha), 0) not between 8 and 72 then
+    perform interno.recusar('Use uma senha com pelo menos 8 caracteres.', 'senha');
+  end if;
+  update auth.users set encrypted_password = extensions.crypt(p_senha, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_user_id;
+  delete from auth.sessions where user_id = p_user_id;
+  perform interno.registrar_evento(m.empresa_id, null, 'senha_trocada', jsonb_build_object('user_id', p_user_id, 'nome', m.nome));
+end
+$$;
+
+create function public.tirar_administrador(p_user_id uuid) returns void
+language plpgsql security definer set search_path = '' as
+$$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('administradores', 0));
+  perform interno.exigir_administrador();
+  if p_user_id = auth.uid() then
+    perform interno.recusar('Não dá para tirar você mesmo. Peça a outro administrador.');
+  end if;
+  delete from public.administradores where user_id = p_user_id;
 end
 $$;
 
@@ -193,13 +310,13 @@ create function public.administracao() returns bigint
 language sql stable security definer set search_path = '' as
 $$ select case when interno.eh_administrador() then (select count(*) from public.pedidos where convite is null) end $$;
 
-create function public.pedidos_abertos() returns table (id uuid, nome text, confeccao text, whatsapp text, criado_em timestamptz, convite uuid, vale_ate timestamptz)
+create function public.pedidos_abertos() returns table (id uuid, nome text, confeccao text, whatsapp text, email text, criado_em timestamptz, convite uuid, vale_ate timestamptz)
 language plpgsql stable security definer set search_path = '' as
 $$
 begin
   perform interno.exigir_administrador();
   return query
-    select p.id, p.nome, p.confeccao, p.whatsapp, p.criado_em, p.convite, c.vale_ate
+    select p.id, p.nome, p.confeccao, p.whatsapp, p.email, p.criado_em, p.convite, c.vale_ate
     from public.pedidos p left join public.convites c on c.codigo = p.convite
     where c.usado_em is null order by p.convite is not null, p.criado_em, p.id;
 end
@@ -254,17 +371,17 @@ end
 $$;
 
 create function public.clientes() returns table (
-  id uuid, nome text, dono text, email text, whatsapp text, acesso_ate date, pagou boolean, ultimo_id uuid, ultimo_valor integer, ultimo_em timestamptz
+  id uuid, nome text, dono_id uuid, dono text, email text, whatsapp text, acesso_ate date, pagou boolean, ultimo_id uuid, ultimo_valor integer, ultimo_em timestamptz
 )
 language plpgsql stable security definer set search_path = '' as
 $$
 begin
   perform interno.exigir_administrador();
   return query
-    select e.id, e.nome, d.nome, d.email, d.whatsapp, e.acesso_ate, u.id is not null, u.id, u.valor_centavos, u.criado_em
+    select e.id, e.nome, d.user_id, d.nome, d.email, d.whatsapp, e.acesso_ate, u.id is not null, u.id, u.valor_centavos, u.criado_em
     from public.empresas e
     left join lateral (
-      select m.nome, a.email::text as email, (
+      select m.user_id, m.nome, a.email::text as email, (
         select p.whatsapp from public.pedidos p join public.convites c on c.codigo = p.convite where c.usado_por = m.user_id order by p.criado_em desc limit 1
       ) as whatsapp
       from public.membros m join auth.users a on a.id = m.user_id where m.empresa_id = e.id and m.papel = 'dono' order by m.user_id limit 1
@@ -388,17 +505,19 @@ language sql security definer set search_path = '' as
 $$ insert into public.administradores (user_id) values (p_user_id) on conflict do nothing $$;
 
 revoke execute on function
-  interno.hoje(), interno.eh_administrador(), interno.exigir_administrador(), interno.exigir_em_dia(), interno.abrir_confeccao(uuid, text, text), interno.telefone(text)
+  interno.hoje(), interno.eh_administrador(), interno.exigir_administrador(), interno.exigir_em_dia(), interno.abrir_confeccao(uuid, text, text), interno.telefone(text), interno.criar_pedido(text, text, text, text, uuid)
 from public;
 revoke execute on function
-  public.pedir_acesso(text, text, text, uuid), public.administracao(), public.pedidos_abertos(), public.aprovar_pedido(uuid), public.apagar_pedido(uuid),
+  public.pedir_acesso(text, text, text, text, uuid), public.administracao(), public.pedidos_abertos(), public.aprovar_pedido(uuid), public.apagar_pedido(uuid),
   public.clientes(), public.registrar_pagamento(uuid, integer, integer, uuid), public.desfazer_pagamento(uuid), public.mudar_vencimento(uuid, date),
+  public.cadastrar_cliente(text, text, text, text, uuid), public.administradores(), public.convidar_administrador(text, text), public.tirar_administrador(uuid), public.nova_senha(uuid, text),
   public.salvar_cobranca(text, text, integer), public.como_pagar(), public.whatsapp_de_contato(), public.tornar_administrador(uuid)
 from public, anon, authenticated;
 grant execute on function
-  public.pedir_acesso(text, text, text, uuid), public.administracao(), public.pedidos_abertos(), public.aprovar_pedido(uuid), public.apagar_pedido(uuid),
+  public.pedir_acesso(text, text, text, text, uuid), public.administracao(), public.pedidos_abertos(), public.aprovar_pedido(uuid), public.apagar_pedido(uuid),
   public.clientes(), public.registrar_pagamento(uuid, integer, integer, uuid), public.desfazer_pagamento(uuid), public.mudar_vencimento(uuid, date),
+  public.cadastrar_cliente(text, text, text, text, uuid), public.administradores(), public.convidar_administrador(text, text), public.tirar_administrador(uuid), public.nova_senha(uuid, text),
   public.salvar_cobranca(text, text, integer), public.como_pagar(), public.whatsapp_de_contato()
 to authenticated;
-grant execute on function public.pedir_acesso(text, text, text, uuid), public.whatsapp_de_contato() to anon;
+grant execute on function public.pedir_acesso(text, text, text, text, uuid), public.whatsapp_de_contato() to anon;
 grant execute on function public.tornar_administrador(uuid) to service_role;

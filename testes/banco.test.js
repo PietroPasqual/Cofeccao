@@ -371,7 +371,7 @@ test("quem já tem conta usa o convite depois de entrar, e sem convite não abre
 });
 
 const pedido = (extra = {}, token = null) =>
-  rpc(token, "pedir_acesso", { p_nome: "Ana", p_confeccao: "Ateliê da Ana", p_whatsapp: `(11) 9${String(Math.random()).slice(2, 10)}`, p_chave: randomUUID(), ...extra });
+  rpc(token, "pedir_acesso", { p_nome: "Ana", p_confeccao: "Ateliê da Ana", p_whatsapp: `(11) 9${String(Math.random()).slice(2, 10)}`, p_email: "ana@exemplo.test", p_chave: randomUUID(), ...extra });
 async function clienteNovo(nome = `Ateliê ${randomUUID()}`) {
   await certo(pedido({ p_confeccao: nome }));
   const [p] = (await certo(rpc(adm.token, "pedidos_abertos"))).filter((x) => x.confeccao === nome);
@@ -396,7 +396,7 @@ test("pedido aprovado vira confecção com 14 dias de teste", async () => {
 });
 
 test("pedido confere os campos e não repete", async () => {
-  for (const [extra, campo] of [[{ p_nome: " " }, "nome"], [{ p_confeccao: "" }, "confeccao"], [{ p_whatsapp: "123" }, "whatsapp"], [{ p_whatsapp: null }, "whatsapp"]])
+  for (const [extra, campo] of [[{ p_nome: " " }, "nome"], [{ p_confeccao: "" }, "confeccao"], [{ p_whatsapp: "123" }, "whatsapp"], [{ p_whatsapp: null }, "whatsapp"], [{ p_email: "ana" }, "email"], [{ p_email: null }, "email"]])
     assert.equal((await recusa(pedido(extra))).hint, campo);
   const p_whatsapp = "+55 (21) 98888-7777";
   await Promise.all(Array.from({ length: 4 }, () => certo(pedido({ p_whatsapp }))));
@@ -461,6 +461,8 @@ test("só a administração vê clientes, pedidos e recebe pagamento", async () 
   const id = randomUUID();
   for (const [nome, corpo] of [
     ["clientes", {}], ["pedidos_abertos", {}], ["aprovar_pedido", { p_pedido_id: id }], ["apagar_pedido", { p_pedido_id: id }],
+    ["cadastrar_cliente", { p_nome: "X", p_confeccao: "X", p_whatsapp: "11999998888", p_email: null, p_chave: id }],
+    ["administradores", {}], ["convidar_administrador", { p_nome: "X", p_email: "x@exemplo.test" }], ["tirar_administrador", { p_user_id: adm.id }],
     ["registrar_pagamento", { p_empresa_id: empresa, p_valor_centavos: 1, p_meses: 1, p_chave: id }], ["desfazer_pagamento", { p_pagamento_id: id }],
     ["mudar_vencimento", { p_empresa_id: empresa, p_ate: "2099-01-01" }], ["salvar_cobranca", { p_whatsapp: "", p_pix: "x", p_valor_centavos: 1 }],
   ]) {
@@ -473,6 +475,76 @@ test("só a administração vê clientes, pedidos e recebe pagamento", async () 
   for (const tabela of ["administradores", "pedidos", "pagamentos", "cobranca"])
     for (const token of [a.token, null]) await recusa(pedir(token, "GET", `/rest/v1/${tabela}`), /permission denied/);
   assert.deepEqual(await ler(adm.token, "remessas_resumo"), []);
+});
+
+test("a administração cadastra um cliente sem pedido, uma vez só", async () => {
+  const confeccao = `Direto ${randomUUID()}`;
+  const corpo = { p_nome: "Bia", p_confeccao: confeccao, p_whatsapp: "(11) 96666-5555", p_email: "bia@exemplo.test", p_chave: randomUUID() };
+  const ids = await Promise.all(Array.from({ length: 4 }, () => certo(rpc(adm.token, "cadastrar_cliente", corpo))));
+  assert.equal(new Set(ids).size, 1);
+  const p = (await certo(rpc(adm.token, "pedidos_abertos"))).find((x) => x.id === ids[0]);
+  assert.deepEqual([p.nome, p.confeccao, p.whatsapp, p.email], ["Bia", confeccao, "11966665555", "bia@exemplo.test"]);
+  const c = await conta("bia", await certo(rpc(adm.token, "aprovar_pedido", { p_pedido_id: p.id })));
+  assert.deepEqual((await ler(c.token, "empresas?select=nome,acesso_ate"))[0], { nome: confeccao, acesso_ate: diaSP(14) });
+  assert.equal((await recusa(rpc(adm.token, "cadastrar_cliente", { ...corpo, p_whatsapp: "1", p_chave: randomUUID() }))).hint, "whatsapp");
+});
+
+test("administrador novo entra pela tela, sem abrir confecção, e pode ser tirado", async () => {
+  const p_email = `Novo-${randomUUID()}@exemplo.test`;
+  const convite = await certo(rpc(adm.token, "convidar_administrador", { p_nome: "Wellisom", p_email }));
+  const r = await certo(cadastrar(convite, p_email));
+  const token = r.access_token;
+  assert.equal(typeof (await certo(rpc(token, "administracao"))), "number");
+  assert.equal(await certo(rpc(token, "pode_abrir_confeccao")), false);
+  const lista = await certo(rpc(adm.token, "administradores"));
+  assert.ok(lista.some((x) => x.id === r.user.id && x.nome === "Wellisom" && x.email === p_email.toLowerCase()));
+  await recusa(rpc(token, "tirar_administrador", { p_user_id: r.user.id }), /você mesmo/);
+  await certo(rpc(adm.token, "tirar_administrador", { p_user_id: r.user.id }));
+  assert.equal(await certo(rpc(token, "administracao")), null);
+  await recusa(rpc(token, "clientes"), /Só a administração/);
+});
+
+test("convite de administrador só serve para o e-mail escolhido", async () => {
+  const convite = await certo(rpc(adm.token, "convidar_administrador", { p_nome: "X", p_email: `certo-${randomUUID()}@exemplo.test` }));
+  await recusa(cadastrar(convite));
+  const c = await conta("curioso");
+  await recusa(rpc(c.token, "usar_convite", { p_codigo: convite }), /não vale/);
+  assert.equal(await certo(rpc(null, "ver_convite", { p_codigo: convite })), null);
+});
+
+test("quem já tem conta só vira administrador se for da mesma confecção", async () => {
+  const email = async (id) => (await certo(pedir("servico", "GET", `/auth/v1/admin/users/${id}`))).email;
+  await recusa(rpc(adm.token, "convidar_administrador", { p_nome: "B", p_email: await email(b.id) }), /Já existe uma conta/);
+  const nosso = await clienteNovo();
+  await certo(rpc("servico", "tornar_administrador", { p_user_id: nosso.id }));
+  const colega = await conta("colega", await convidar("Colega", nosso.token, nosso.empresa.id));
+  assert.equal(await certo(rpc(nosso.token, "convidar_administrador", { p_nome: "Colega", p_email: await email(colega.id) })), null);
+  assert.equal(typeof (await certo(rpc(colega.token, "administracao"))), "number");
+  await Promise.all([rpc(nosso.token, "tirar_administrador", { p_user_id: colega.id }), rpc(colega.token, "tirar_administrador", { p_user_id: nosso.id })]);
+  assert.equal((await certo(rpc(adm.token, "administradores"))).filter((x) => [nosso.id, colega.id].includes(x.id)).length, 1);
+});
+
+test("senha nova: o dono troca a da equipe, a administração troca a do dono, e mais ninguém", async () => {
+  const c = await clienteNovo();
+  const pessoa = await conta("maria", await convidar("Maria", c.token, c.empresa.id));
+  const emailDe = async (id) => (await certo(pedir("servico", "GET", `/auth/v1/admin/users/${id}`))).email;
+  const entrar = async (id, password) => pedir(null, "POST", "/auth/v1/token?grant_type=password", { email: await emailDe(id), password });
+  const trocar = (token, p_user_id, p_senha = "outra-senha-1") => rpc(token, "nova_senha", { p_user_id, p_senha });
+  await certo(trocar(c.token, pessoa.id));
+  await recusa(entrar(pessoa.id, "senha-de-teste"));
+  await certo(entrar(pessoa.id, "outra-senha-1"));
+  assert.equal((await recusa(trocar(c.token, pessoa.id, "curta"))).hint, "senha");
+  await certo(trocar(adm.token, c.id, "outra-senha-2"));
+  await certo(entrar(c.id, "outra-senha-2"));
+  assert.equal((await clientes(c.empresa.id)).dono_id, c.id);
+  for (const [token, id] of [[pessoa.token, c.id], [c.token, c.id], [a.token, pessoa.id], [c.token, op.id], [adm.token, pessoa.id], [adm.token, adm.id]])
+    await recusa(trocar(token, id), /Não dá para trocar a senha desta conta/);
+  await certo(rpc("servico", "tornar_administrador", { p_user_id: pessoa.id }));
+  await recusa(trocar(c.token, pessoa.id), /Não dá para trocar/);
+  await certo(rpc(adm.token, "tirar_administrador", { p_user_id: pessoa.id }));
+  await certo(rpc(c.token, "mudar_acesso", { p_empresa_id: c.empresa.id, p_user_id: pessoa.id, p_ativo: false }));
+  await recusa(trocar(c.token, pessoa.id), /Não dá para trocar/);
+  await recusa(trocar(null, pessoa.id), /permission denied/);
 });
 
 test("quem visita vê só o WhatsApp, e o cliente vê como pagar", async () => {

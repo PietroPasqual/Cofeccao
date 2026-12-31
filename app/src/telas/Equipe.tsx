@@ -2,15 +2,17 @@ import { useState } from "react";
 import * as api from "../api";
 import { BotaoAcao, Carregando, Faixa, Voltar, useDados, useSessao } from "../base";
 import { quando } from "../formato";
-import { CancelarConvite, Convidar, LinkDoConvite, TirarAcesso } from "../janelas";
+import { AdicionarPessoa, CancelarConvite, Entregar, NovaSenhaDe, TirarAcesso } from "../janelas";
+import type { Entrega } from "../janelas";
 
-type Aberta = { tipo: "convidar" } | { tipo: "link"; convite: api.Convite } | { tipo: "cancelar"; convite: api.Convite } | { tipo: "tirar"; pessoa: api.Pessoa } | null;
+type Aberta = { tipo: "adicionar" } | { tipo: "entregar"; entrega: Entrega } | { tipo: "senha"; pessoa: api.Pessoa; nome: string } | { tipo: "cancelar"; convite: api.Convite } | { tipo: "tirar"; pessoa: api.Pessoa } | null;
 
 export function Equipe() {
   const { membro, usuario, mudou } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.equipe(membro.empresa_id), "equipe");
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
+  const entregar = (entrega: Entrega) => setJanela({ tipo: "entregar", entrega });
   const venceu = (p: api.Pessoa) => p.vale_ate !== null && Date.parse(p.vale_ate) < Date.now();
   const situacao = (p: api.Pessoa) => {
     if (venceu(p)) return "O convite venceu. Cancele e convide de novo.";
@@ -20,9 +22,7 @@ export function Equipe() {
   };
   return (
     <>
-      <Faixa titulo="Equipe" antes={<Voltar para="cadastros" />} acao={<button type="button" className="principal" onClick={() => setJanela({ tipo: "convidar" })}>Convidar pessoa</button>}>
-        <p>Só entra quem você convidar.</p>
-      </Faixa>
+      <Faixa titulo="Equipe" antes={<Voltar para="cadastros" />} acao={dados && <button type="button" className="principal" onClick={() => setJanela({ tipo: "adicionar" })}>Adicionar pessoa</button>} />
       <div className="largura conteudo">
         {!dados ? <Carregando erro={erro} tentar={tentar} /> : (
           <ul className="lista">
@@ -34,9 +34,12 @@ export function Equipe() {
                   {p.papel !== "dono" && (
                     <div className="acoes">
                       {p.convite ? <>
-                        {!venceu(p) && <button type="button" aria-label={`Ver convite de ${nome}`} onClick={() => setJanela({ tipo: "link", convite: { codigo: p.convite!, nome } })}>Ver convite</button>}
+                        {!venceu(p) && <button type="button" aria-label={`Ver convite de ${nome}`} onClick={() => setJanela({ tipo: "entregar", entrega: { para: "equipe", codigo: p.convite!, nome } })}>Ver convite</button>}
                         <button type="button" aria-label={`Cancelar convite de ${nome}`} onClick={() => setJanela({ tipo: "cancelar", convite: { codigo: p.convite!, nome } })}>Cancelar convite</button>
-                      </> : p.ativo ? <button type="button" aria-label={`Tirar acesso de ${nome}`} onClick={() => setJanela({ tipo: "tirar", pessoa: p })}>Tirar acesso</button> : (
+                      </> : p.ativo ? <>
+                        <button type="button" aria-label={`Senha nova de ${nome}`} onClick={() => setJanela({ tipo: "senha", pessoa: p, nome })}>Senha nova</button>
+                        <button type="button" aria-label={`Tirar acesso de ${nome}`} onClick={() => setJanela({ tipo: "tirar", pessoa: p })}>Tirar acesso</button>
+                      </> : (
                         <BotaoAcao rotulo={`Devolver acesso a ${nome}`} acao={async () => {
                           await api.mudarAcesso(membro.empresa_id, p.id!, true);
                           mudou("Acesso devolvido");
@@ -50,8 +53,9 @@ export function Equipe() {
           </ul>
         )}
       </div>
-      {janela?.tipo === "convidar" && <Convidar fechar={fechar} pronto={(convite) => setJanela({ tipo: "link", convite })} />}
-      {janela?.tipo === "link" && <LinkDoConvite fechar={fechar} {...janela.convite} />}
+      {janela?.tipo === "adicionar" && <AdicionarPessoa fechar={fechar} pronto={entregar} emailDoDono={dados?.find((p) => p.id === usuario)?.email ?? ""} />}
+      {janela?.tipo === "entregar" && <Entregar fechar={fechar} {...janela.entrega} />}
+      {janela?.tipo === "senha" && <NovaSenhaDe fechar={fechar} pronto={entregar} para="equipe" id={janela.pessoa.id!} nome={janela.nome} email={janela.pessoa.email!} />}
       {janela?.tipo === "cancelar" && <CancelarConvite fechar={fechar} {...janela.convite} />}
       {janela?.tipo === "tirar" && <TirarAcesso fechar={fechar} p={janela.pessoa} />}
     </>

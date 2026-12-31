@@ -18,19 +18,27 @@ No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos pod
 
 ## Quem entra
 
-Só entra quem tem convite. O dono convida a equipe em Cadastros, Equipe, e manda o link para a pessoa, que cria a própria senha. O link vale 7 dias e serve uma vez. Ali também dá para tirar e devolver o acesso.
+Só entra quem tem acesso criado por dentro. Há três tipos de conta:
+
+- **Administração:** vê os pedidos e os clientes, cria acessos, registra pagamentos e escolhe outros administradores. Não vê as remessas dos clientes.
+- **Dono:** usa tudo na confecção dele e cuida da equipe em Cadastros, Equipe.
+- **Equipe:** lança remessas, retornos e cadastros. Não vê acertos nem equipe.
+
+Para adicionar alguém, dá para criar o e-mail e a senha na hora ou mandar um convite, em que a pessoa cria a própria senha. O convite vale 7 dias e serve uma vez. Quem não tem e-mail entra com o do dono junto do próprio nome, como `dono+joao@gmail.com`, cada um com a sua senha.
+
+Cada pessoa troca a própria senha no fim da tela. Se alguém esquecer, o dono cria uma senha nova para a equipe e a administração cria para o dono.
 
 ## Clientes e pagamento
 
 1. A confecção interessada toca em "Pedir acesso" e preenche o formulário ou chama no WhatsApp.
-2. A administração abre Clientes, no rodapé, toca em "Liberar teste" e manda o convite. O teste tem 14 dias, com tudo funcionando.
+2. A administração abre Clientes, no rodapé, toca em "Liberar acesso" e manda o e-mail e a senha pelo WhatsApp. Também dá para cadastrar um cliente sem pedido. O teste tem 14 dias, com tudo funcionando.
 3. Nos últimos 5 dias, o dono vê o aviso e a chave Pix.
 4. Quando o Pix cai, a administração registra o pagamento, que soma os meses ao tempo que resta. O último pagamento pode ser desfeito.
 5. Sem pagamento, a confecção só consulta. Nada é apagado.
 
-O WhatsApp, a chave Pix e o valor por mês ficam em Clientes, Dados de cobrança. A administração vê o contato e o vencimento de cada confecção, não as remessas dela. Uma confecção sem vencimento nunca é cortada.
+O WhatsApp, a chave Pix e o valor por mês ficam em Clientes, Como vocês recebem. Uma confecção sem vencimento nunca é cortada.
 
-Para dar acesso à administração, rode no editor de SQL do Supabase:
+Só o primeiro administrador é criado no editor de SQL do Supabase. Os outros são adicionados pela tela:
 
 ```sql
 select public.tornar_administrador(id) from auth.users where email = 'email-da-pessoa';

@@ -63,15 +63,16 @@ function Pedir({ enviado }: { enviado: (texto: string) => void }) {
       <Formulario botao="Pedir acesso" enviar={async (d, chave) => {
         if (!d("nome")) throw new ErroCampo("Digite seu nome.", "nome");
         if (!d("confeccao")) throw new ErroCampo("Digite o nome da confecção.", "confeccao");
-        await api.pedirAcesso(d("nome"), d("confeccao"), d("whatsapp"), chave);
-        enviado("Pedido enviado. Vamos chamar você no WhatsApp com o link para entrar.");
+        await api.pedirAcesso({ nome: d("nome"), confeccao: d("confeccao"), whatsapp: d("whatsapp"), email: d("email") }, chave);
+        enviado("Pedido enviado. Vamos chamar você no WhatsApp para liberar o acesso.");
       }}>
         <Campo nome="nome" rotulo="Seu nome" autoComplete="name" maxLength={80} />
         <Campo nome="confeccao" rotulo="Nome da confecção" autoComplete="organization" maxLength={80} />
         <Campo nome="whatsapp" rotulo="WhatsApp" type="tel" autoComplete="tel-national" maxLength={40} ajuda="Com DDD. Usamos só para falar do seu acesso." />
+        <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" maxLength={200} ajuda="É com ele que você vai entrar." />
       </Formulario>
       {contato && <a className="botao" href={whatsapp(contato, "Olá! Quero testar o Alinhavo na minha confecção.")} target="_blank" rel="noreferrer">Prefiro falar no WhatsApp</a>}
-      <p className="suave">Sua confecção já usa o Alinhavo? Peça o convite ao dono.</p>
+      <p className="suave">Sua confecção já usa o Alinhavo? Peça o acesso ao dono.</p>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Barra, Campo, Carregando, Escolha, Janela, useDados, useSessao } from "./base";
 import { ErroCampo, ErroServidor } from "./erros";
-import { boas, conferirPrazo, dataCurta, diasAte, faltantes, hoje, lerInteiro, lerPreco, numero, pecas, reais, somarDias, telefone, whatsapp } from "./formato";
+import { boas, conferirPrazo, dataCurta, diasAte, faltantes, hoje, lerInteiro, lerPreco, loginDaEquipe, numero, pecas, reais, senhaProvisoria, somarDias, telefone, whatsapp } from "./formato";
 
 interface Fechar { fechar: () => void }
 
@@ -342,43 +342,170 @@ export function DesfazerAcerto({ fechar, a }: Fechar & { a: api.Acerto }) {
   );
 }
 
-export function Convidar({ fechar, pronto }: Fechar & { pronto: (convite: api.Convite) => void }) {
-  const { membro, mudou } = useSessao();
-  return (
-    <Janela titulo="Convidar pessoa" botao="Criar convite" fechar={fechar} enviar={async (d, chave) => {
-      if (!d("nome")) throw new ErroCampo("Digite o nome da pessoa.", "nome");
-      const codigo = await api.convidarPessoa(membro.empresa_id, d("nome"), chave);
-      mudou();
-      pronto({ codigo, nome: d("nome") });
-    }}>
-      <Campo nome="nome" rotulo="Nome" maxLength={80} />
-      <p className="suave">Esta pessoa vai lançar remessas, retornos e cadastros. Acertos, pagamentos e equipe continuam só com você.</p>
-    </Janela>
-  );
-}
+export interface Entrega { para: "cliente" | "equipe" | "administrador"; nome: string; whatsapp?: string | null; codigo?: string; email?: string; senha?: string }
 
-export function LinkDoConvite({ fechar, codigo, nome, dono }: Fechar & api.Convite & { dono?: string }) {
+export function Entregar({ fechar, para, nome, whatsapp: numero, codigo, email, senha }: Fechar & Entrega) {
   const { avisar } = useSessao();
-  const link = api.linkDoConvite(codigo);
-  const texto = dono
-    ? `Olá, ${nome}! Seu acesso ao Alinhavo está liberado: 14 dias grátis, com tudo funcionando. Abra o link e crie sua senha: ${link}`
-    : `${nome}, este é o seu convite para o Alinhavo. Abra o link e crie sua senha: ${link}`;
+  const link = codigo && api.linkDoConvite(codigo);
+  const teste = para === "cliente" ? " São 14 dias grátis, com tudo funcionando." : "";
+  const texto = link
+    ? `Olá, ${nome}! Este é o seu convite para o Alinhavo.${teste} Abra o link e crie sua senha: ${link}`
+    : `Olá, ${nome}! Este é o seu acesso ao Alinhavo.\n\nEntre em: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, toque em Trocar senha, no fim da tela.`;
   return (
-    <Janela livre={!!dono} titulo={`Convite de ${nome}`} botao={dono ? "Mandar no WhatsApp" : "Copiar convite"} outro={dono && "Copiar convite"} fechar={fechar} enviar={async (_, __, copiar) => {
-      if (dono && !copiar) {
-        window.open(whatsapp(dono, texto), "_blank", "noopener");
-        return fechar();
+    <Janela livre titulo={`${link ? "Convite" : "Acesso"} de ${nome}`} botao={numero ? "Mandar no WhatsApp" : "Copiar mensagem"} outro={numero ? "Copiar mensagem" : undefined} fechar={fechar} enviar={async (_, __, copiar) => {
+      if (numero && !copiar) {
+        window.open(whatsapp(numero, texto), "_blank", "noopener");
+        return;
       }
       try {
         await navigator.clipboard.writeText(texto);
       } catch {
-        throw new ErroCampo("Não deu para copiar. Segure o dedo no link e copie.", "link");
+        throw new ErroCampo("Não deu para copiar. Segure o dedo no texto e copie.", link ? "link" : "senha");
       }
       fechar();
-      avisar("Convite copiado. Agora cole na conversa com a pessoa.");
+      avisar("Mensagem copiada. Agora cole na conversa com a pessoa.");
     }}>
-      <p>{dono ? `Mande só para ${nome}.` : `Copie e mande só para ${nome}, pelo WhatsApp.`} O link vale por 7 dias e serve uma vez.</p>
-      <Campo nome="link" rotulo="Link do convite" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+      <p>{link ? `Mande só para ${nome}. O link vale por 7 dias e serve uma vez.` : `Mande agora só para ${nome}. Esta senha não aparece de novo.`}</p>
+      {link ? <Campo nome="link" rotulo="Link do convite" readOnly value={link} onFocus={(e) => e.currentTarget.select()} /> : <>
+        <Campo nome="email" rotulo="E-mail para entrar" readOnly value={email} onFocus={(e) => e.currentTarget.select()} />
+        <Campo nome="senha" rotulo="Senha" readOnly value={senha} onFocus={(e) => e.currentTarget.select()} />
+      </>}
+    </Janela>
+  );
+}
+
+type Pronto = Fechar & { pronto: (e: Entrega) => void };
+
+function SenhaProvisoria({ convite }: { convite?: boolean }) {
+  const [senha] = useState(senhaProvisoria);
+  return <Campo nome="senha" rotulo="Senha" autoCapitalize="none" spellCheck={false} maxLength={72} defaultValue={senha} ajuda={`A pessoa pode trocar depois.${convite ? " No convite, ela mesma cria a senha." : ""}`} />;
+}
+
+export function AdicionarPessoa({ fechar, pronto, emailDoDono }: Pronto & { emailDoDono: string }) {
+  const { membro, mudou } = useSessao();
+  const [login, setLogin] = useState("");
+  return (
+    <Janela titulo="Adicionar pessoa" botao="Criar acesso" outro="Mandar convite" fechar={fechar} aoDigitar={(d) => setLogin(loginDaEquipe(d("nome"), emailDoDono))} enviar={async (d, chave, soConvite) => {
+      const nome = d("nome");
+      if (!nome) throw new ErroCampo("Digite o nome da pessoa.", "nome");
+      if (soConvite) {
+        const codigo = await api.convidarPessoa(membro.empresa_id, nome, chave);
+        mudou();
+        return pronto({ para: "equipe", nome, codigo });
+      }
+      const email = d("email") || loginDaEquipe(nome, emailDoDono);
+      api.exigirEmail(email);
+      api.exigirSenha(d("senha"));
+      const codigo = await api.convidarPessoa(membro.empresa_id, nome, chave);
+      try {
+        await api.abrirConta(email, d("senha"), codigo);
+      } catch (e) {
+        await api.cancelarConvite(codigo).catch(() => undefined);
+        throw e;
+      }
+      mudou();
+      pronto({ para: "equipe", nome, email, senha: d("senha") });
+    }}>
+      <Campo nome="nome" rotulo="Nome" maxLength={80} />
+      <Campo nome="email" rotulo="E-mail (se tiver)" type="email" maxLength={200} ajuda={login ? `Sem e-mail, a pessoa entra com ${login}` : "Sem e-mail, a pessoa entra com o seu, junto do nome dela."} />
+      <SenhaProvisoria convite />
+      <p className="suave">Esta pessoa lança remessas, retornos e cadastros. Acertos, pagamentos e equipe continuam só com você.</p>
+    </Janela>
+  );
+}
+
+export function LiberarAcesso({ fechar, pronto, pedido }: Pronto & { pedido: api.Pedido | null }) {
+  const { mudou } = useSessao();
+  return (
+    <Janela livre titulo={pedido ? "Liberar acesso" : "Cadastrar cliente"} botao="Criar acesso" outro="Mandar convite" fechar={fechar} enviar={async (d, chave, soConvite) => {
+      const email = d("email");
+      if (!soConvite) {
+        api.exigirEmail(email);
+        api.exigirSenha(d("senha"));
+      }
+      const dados = pedido ?? { nome: d("nome"), confeccao: d("confeccao"), whatsapp: d("whatsapp") };
+      const id = pedido?.id ?? (await api.cadastrarCliente({ ...dados, email }, chave));
+      const codigo = await api.aprovarPedido(id);
+      const pessoa = { para: "cliente", nome: dados.nome, whatsapp: dados.whatsapp.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") } as const;
+      if (!soConvite) {
+        try {
+          await api.abrirConta(email, d("senha"), codigo);
+        } catch (e) {
+          if (!pedido) await api.apagarPedido(id).catch(() => undefined);
+          throw e;
+        }
+      }
+      mudou();
+      pronto(soConvite ? { ...pessoa, codigo } : { ...pessoa, email, senha: d("senha") });
+    }}>
+      {pedido ? <p><strong>{pedido.confeccao}</strong>, de {pedido.nome}. São 14 dias de teste, com tudo funcionando.</p> : <>
+        <Campo nome="nome" rotulo="Nome do dono" maxLength={80} />
+        <Campo nome="confeccao" rotulo="Nome da confecção" maxLength={80} />
+        <Campo nome="whatsapp" rotulo="WhatsApp" type="tel" maxLength={40} ajuda="Com DDD." />
+      </>}
+      <Campo nome="email" rotulo="E-mail" type="email" maxLength={200} defaultValue={pedido?.email ?? ""} />
+      <SenhaProvisoria convite />
+    </Janela>
+  );
+}
+
+export function NovoAdministrador({ fechar, pronto }: Pronto) {
+  const { mudou } = useSessao();
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Adicionar administrador" botao="Adicionar" fechar={fechar} enviar={async (d) => {
+      const [nome, email, senha] = [d("nome"), d("email"), d("senha")];
+      if (!nome) throw new ErroCampo("Digite o nome da pessoa.", "nome");
+      api.exigirEmail(email);
+      api.exigirSenha(senha);
+      const codigo = await api.convidarAdministrador(nome, email);
+      if (!codigo) return fim(`${nome} agora é administrador e entra com a senha de sempre`);
+      await api.abrirConta(email, senha, codigo);
+      mudou();
+      pronto({ para: "administrador", nome, email, senha });
+    }}>
+      <p>Administradores veem os pedidos e os clientes, liberam acesso e registram pagamentos.</p>
+      <Campo nome="nome" rotulo="Nome" maxLength={80} />
+      <Campo nome="email" rotulo="E-mail" type="email" maxLength={200} />
+      <SenhaProvisoria />
+    </Janela>
+  );
+}
+
+export function TirarAdministrador({ fechar, a }: Fechar & { a: api.Administrador }) {
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Tirar administrador" botao="Tirar" perigo fechar={fechar} enviar={async () => {
+      await api.tirarAdministrador(a.id);
+      fim("Administrador tirado");
+    }}>
+      <p><strong>{a.nome ?? a.email}</strong> deixa de ver pedidos e clientes.</p>
+    </Janela>
+  );
+}
+
+export function NovaSenhaDe({ fechar, pronto, id, ...pessoa }: Pronto & Entrega & { id: string }) {
+  return (
+    <Janela livre titulo={`Senha nova de ${pessoa.nome}`} botao="Salvar senha" fechar={fechar} enviar={async (d) => {
+      api.exigirSenha(d("senha"));
+      await api.novaSenha(id, d("senha"));
+      pronto({ ...pessoa, senha: d("senha") });
+    }}>
+      <p>A senha antiga para de funcionar e a pessoa precisa entrar de novo.</p>
+      <SenhaProvisoria />
+    </Janela>
+  );
+}
+
+export function TrocarSenha({ fechar }: Fechar) {
+  const { avisar } = useSessao();
+  return (
+    <Janela livre titulo="Trocar senha" botao="Salvar senha" fechar={fechar} enviar={async (d) => {
+      await api.trocarSenha(d("senha"));
+      fechar();
+      avisar("Senha trocada");
+    }}>
+      <Campo nome="senha" rotulo="Senha nova" type="password" autoComplete="new-password" maxLength={72} ajuda="Pelo menos 8 caracteres." />
     </Janela>
   );
 }

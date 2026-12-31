@@ -30,9 +30,10 @@ export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centa
 export interface Membro { empresa_id: string; papel: "dono" | "operador"; acesso_ate: string | null }
 export interface Pessoa { id: string | null; nome: string | null; email: string | null; papel: Membro["papel"]; ativo: boolean; convite: string | null; vale_ate: string | null }
 export interface Convite { codigo: string; nome: string }
-export interface Pedido { id: string; nome: string; confeccao: string; whatsapp: string; criado_em: string; convite: string | null; vale_ate: string | null }
+export interface Pedido { id: string; nome: string; confeccao: string; whatsapp: string; email: string | null; criado_em: string; convite: string | null; vale_ate: string | null }
+export interface Administrador { id: string; nome: string | null; email: string }
 export interface Cliente {
-  id: string; nome: string; dono: string | null; email: string | null; whatsapp: string | null; acesso_ate: string | null;
+  id: string; nome: string; dono_id: string | null; dono: string | null; email: string | null; whatsapp: string | null; acesso_ate: string | null;
   pagou: boolean; ultimo_id: string | null; ultimo_valor: number | null; ultimo_em: string | null;
 }
 export interface ComoPagar { whatsapp: string | null; pix: string | null; valor_centavos: number | null }
@@ -164,8 +165,14 @@ export const convidarPessoa = (empresa: string, nome: string, chave: string) => 
 export const cancelarConvite = (codigo: string) => rpc("cancelar_convite", { p_codigo: codigo });
 export const mudarAcesso = (empresa: string, pessoa: string, ativo: boolean) => rpc("mudar_acesso", { p_empresa_id: empresa, p_user_id: pessoa, p_ativo: ativo });
 export interface Convidado { nome: string; dono: boolean; confeccao: string | null }
-export const pedirAcesso = (nome: string, confeccao: string, whatsapp: string, chave: string) =>
-  rpc("pedir_acesso", { p_nome: nome, p_confeccao: confeccao, p_whatsapp: whatsapp, p_chave: chave });
+export interface DadosDoPedido { nome: string; confeccao: string; whatsapp: string; email: string }
+const doPedido = (d: DadosDoPedido, chave: string) => ({ p_nome: d.nome, p_confeccao: d.confeccao, p_whatsapp: d.whatsapp, p_email: d.email, p_chave: chave });
+export const pedirAcesso = (d: DadosDoPedido, chave: string) => rpc("pedir_acesso", doPedido(d, chave));
+export const cadastrarCliente = (d: DadosDoPedido, chave: string) => rpc<string>("cadastrar_cliente", doPedido(d, chave));
+export const administradores = () => rpc<Administrador[]>("administradores", {});
+export const convidarAdministrador = (nome: string, email: string) => rpc<string | null>("convidar_administrador", { p_nome: nome, p_email: email });
+export const tirarAdministrador = (id: string) => rpc("tirar_administrador", { p_user_id: id });
+export const novaSenha = (id: string, senha: string) => rpc("nova_senha", { p_user_id: id, p_senha: senha });
 export const whatsappDeContato = () => rpc<string | null>("whatsapp_de_contato", {});
 export const comoPagar = () => rpc<ComoPagar>("como_pagar", {});
 export const administracao = () => rpc<number | null>("administracao", {});
@@ -236,7 +243,10 @@ export async function entrar(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw erroLogin(error);
 }
-function exigirSenha(senha: string) {
+export function exigirEmail(email: string) {
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new ErroCampo("Digite o e-mail completo.", "email");
+}
+export function exigirSenha(senha: string) {
   if (senha.length < 8) throw new ErroCampo("Use uma senha com pelo menos 8 caracteres.", "senha");
 }
 export const CONVITE_RUIM = "Este convite não vale mais. Peça outro a quem convidou você.";
@@ -246,6 +256,12 @@ export async function criarConta(email: string, password: string, convite: strin
   if (error) throw error.code === "unexpected_failure" && !(await verConvite(convite)) ? new ErroCampo(CONVITE_RUIM) : erroLogin(error);
   return data.session !== null;
 }
+export const abrirConta = async (email: string, password: string, convite: string) => {
+  const avulso = createClient(URL, CHAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "remessa-avulsa" } });
+  const { error } = await avulso.auth.signUp({ email, password, options: { data: { convite } } });
+  if (error) throw /^(user_already|email)_exists$/.test(error.code ?? "") ? new ErroCampo("Já existe uma conta com este e-mail.", "email") : erroLogin(error);
+  await avulso.auth.signOut({ scope: "local" });
+};
 export async function sair() {
   await supabase.auth.signOut({ scope: "local" });
   location.hash = "";

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { ErroServidor, SEM_CONEXAO } from "./erros";
 import { dataCurta, diasAte, hoje } from "./formato";
-import { ComoPagar } from "./janelas";
+import { ComoPagar, TrocarSenha } from "./janelas";
 import { useAtalhos } from "./atalhos";
 import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
 import type { Lembranca } from "./base";
@@ -129,6 +129,7 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
   const faltam = membro.acesso_ate ? diasAte(membro.acesso_ate) : Infinity;
   const vencido = faltam < 0;
   const [pagando, setPagando] = useState(false);
+  const [trocando, setTrocando] = useState(false);
   const comoPagar = useCallback(() => setPagando(true), []);
   const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
@@ -253,10 +254,17 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
           {clientes ? <Clientes so={so} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
-      <footer className="rodape largura">{exemplo ? <a className="botao" href="/">Sair do teste</a> : <button type="button" onClick={() => void api.sair()}>Sair da conta</button>}
-        {novos !== null && !so && <a className="botao" href="#clientes">Clientes</a>}
+      <footer className="rodape largura">
+        <div className="acoes">
+          {exemplo ? <a className="botao" href="/">Sair do teste</a> : <>
+            {novos !== null && !clientes && <a className="botao" href="#clientes">Clientes</a>}
+            <button type="button" onClick={() => setTrocando(true)}>Trocar senha</button>
+            <button type="button" onClick={() => void api.sair()}>Sair da conta</button>
+          </>}
+        </div>
         <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>
       </footer>
+      {trocando && <TrocarSenha fechar={() => setTrocando(false)} />}
       {pagando && <ComoPagar fechar={() => setPagando(false)} />}
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>

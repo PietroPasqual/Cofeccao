@@ -35,6 +35,16 @@ export const previstoCentavos = (lista: { valor_centavos: number; pendentes: num
   lista.reduce((t, r) => t + r.valor_centavos + r.pendentes * r.preco_centavos, 0);
 export const telefone = (n: string) => n.replace(/^(\d\d)(\d{4,5})(\d{4})$/, "($1) $2-$3");
 export const whatsapp = (n: string, texto: string) => `https://wa.me/55${n}?text=${encodeURIComponent(texto)}`;
+const LETRAS = "abcdefghjkmnpqrstuvwxyz23456789";
+export const senhaProvisoria = () => {
+  const sorteio = [...crypto.getRandomValues(new Uint32Array(10))].map((n) => LETRAS[n % LETRAS.length]).join("");
+  return `${sorteio.slice(0, 5)}-${sorteio.slice(5)}`;
+};
+export function loginDaEquipe(nome: string, emailDoDono: string): string {
+  const apelido = nome.normalize("NFD").replace(/[^a-zA-Z0-9 ]/g, "").trim().toLowerCase().replace(/ +/g, ".");
+  const arroba = emailDoDono.lastIndexOf("@");
+  return apelido && arroba > 0 ? `${emailDoDono.slice(0, arroba).split("+")[0]}+${apelido}${emailDoDono.slice(arroba)}` : "";
+}
 export const diaMes = (data: string) => data.split("-").reverse().slice(0, 2).join("/");
 export const dataCurta = (data: string) =>
   data.split("-").reverse().slice(0, data.slice(0, 4) === hoje().slice(0, 4) ? 2 : 3).join("/");
