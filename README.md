@@ -2,7 +2,7 @@
 
 Controle de remessas e acerto com facções: quantas peças saíram, quantas voltaram e quanto pagar.
 
-> **Situação:** versão de teste no ar em https://alinhavo-confeccao.vercel.app, usada só pela confecção. A ideia ainda não foi validada com clientes. Use dados inventados.
+> **Situação:** versão de teste no ar em https://linem-app.vercel.app, usada só pela confecção. A ideia ainda não foi validada com clientes. Use dados inventados.
 
 ## Como funciona
 
@@ -101,7 +101,7 @@ O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada
 
 | Parte | Onde fica |
 | --- | --- |
-| Site | Vercel, projeto `alinhavo-confeccao`. Cada envio para a `main` atualiza o site |
+| Site | Vercel, projeto `alinhavo-confeccao`, em https://linem-app.vercel.app. O endereço antigo, https://alinhavo-confeccao.vercel.app, continua funcionando. Cada envio para a `main` atualiza o site |
 | Login e dados | Supabase, projeto `Confeccao-SP`, em São Paulo |
 
 O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
