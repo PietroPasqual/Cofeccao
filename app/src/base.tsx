@@ -340,13 +340,14 @@ export function Janela({ titulo, fechar, children, ...form }: { titulo: string; 
 
 const PAUSA = 600;
 
-export function BotaoAcao({ acao, className, children }: { acao: () => Promise<void>; className?: string; children: ReactNode }) {
+export function BotaoAcao({ acao, className, rotulo, children }: { acao: () => Promise<void>; className?: string; rotulo?: string; children: ReactNode }) {
   const { avisar, mudou } = useSessao();
   const [ocupado, setOcupado] = useState(false);
   return (
     <button
       type="button"
       className={className}
+      aria-label={rotulo}
       aria-disabled={ocupado}
       onClick={async () => {
         if (ocupado) return;

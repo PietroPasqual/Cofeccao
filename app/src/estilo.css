@@ -144,6 +144,7 @@ kbd { padding: 1px 7px; border: 1px solid var(--borda-campo); border-radius: var
 .linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .linha > :first-child { flex: 1 1 7rem; }
 .linha > :last-child { flex: 0 1 auto; }
+.pessoa > :first-child { flex: 1 1 15rem; overflow-wrap: anywhere; }
 h2[id] { scroll-margin-top: 20px; }
 h3 a, .itens a { display: inline-flex; align-items: center; gap: 4px; min-height: var(--toque); color: var(--principal); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 h3 a { font-weight: 700; margin-block: -12px; }

@@ -16,6 +16,18 @@ O lote pode ser editado, mas a quantidade não fica abaixo do que já saiu. O pr
 
 No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos podem ser desligados no rodapé.
 
+## Quem entra
+
+Só entra quem tem convite. O dono convida a equipe em Cadastros, Equipe, e manda o link para a pessoa, que cria a própria senha. O link vale 7 dias e serve uma vez. Ali também dá para tirar e devolver o acesso.
+
+Para uma confecção nova, crie o convite do dono no editor de SQL do Supabase e mande o endereço `https://alinhavo-confeccao.vercel.app/#convite/` seguido do código:
+
+```sql
+select public.convidar_dono('Nome do dono');
+```
+
+O bloqueio fica no banco: sem convite válido, nenhuma conta é criada, nem pelo painel do Supabase.
+
 ## Pastas
 
 | Pasta | Conteúdo |
@@ -39,7 +51,7 @@ npm install
 npm run iniciar
 ```
 
-Abra http://localhost:5173 e crie uma conta com qualquer e-mail inventado. A primeira vez demora mais, porque baixa o banco. Os e-mails enviados pelo sistema aparecem em http://localhost:54324.
+Abra o endereço de convite que aparece no terminal e crie uma conta com qualquer e-mail inventado. A primeira vez demora mais, porque baixa o banco. Os e-mails enviados pelo sistema aparecem em http://localhost:54324.
 
 Os dados ficam só no seu computador. `npm run parar` desliga o banco e mantém o que foi cadastrado.
 
@@ -67,7 +79,7 @@ O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Ve
 
 Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos testes. Mudança no banco entra como arquivo novo em `supabase/migrations`, e precisa ser aplicada no projeto `Confeccao-SP` antes de o site novo subir.
 
-O botão "Testar sem criar conta" abre o sistema em `/?exemplo` com dados inventados. Ele usa as regras de `prototipo/regras.js`, roda só no aparelho da pessoa e não chama o Supabase.
+O botão "Testar sem conta" abre o sistema em `/?exemplo` com dados inventados. Ele usa as regras de `prototipo/regras.js`, roda só no aparelho da pessoa e não chama o Supabase.
 
 ## Falta para ter clientes
 
@@ -80,5 +92,4 @@ O botão "Testar sem criar conta" abre o sistema em `/?exemplo` com dados invent
 ## Falta no produto
 
 - Abrir sem internet
-- Convidar operador pela tela
 - Pedir a exclusão da conta pela tela

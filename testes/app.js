@@ -10,6 +10,13 @@ const email = `fluxo-${randomUUID()}@exemplo.test`;
 const senha = "senha-de-teste";
 const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
+async function conviteDeDono() {
+  const { API_URL, SECRET_KEY } = process.env;
+  const r = await fetch(`${API_URL}/rest/v1/rpc/convidar_dono`, { method: "POST", headers: { apikey: SECRET_KEY, "content-type": "application/json" }, body: JSON.stringify({ p_nome: "Dono" }) });
+  assert.ok(r.ok, `convite do teste: ${r.status}`);
+  return r.json();
+}
+
 (async () => {
   const navegador = await chromium.launch();
   const contexto = await navegador.newContext({ viewport: { width: 360, height: 740 }, acceptDownloads: true, locale: "pt-BR" });
@@ -51,20 +58,32 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const menu = (nome) => p.getByRole("navigation").getByRole("link", { name: nome }).click();
 
   try {
-    await passo("senha curta é recusada com explicação", async () => {
+    await passo("sem convite, a entrada não oferece criar conta", async () => {
       await p.goto(ENDERECO);
-      await botao("Criar conta").click();
+      await botao("Entrar").waitFor();
+      assert.equal(await p.getByRole("button", { name: "Criar conta" }).count(), 0);
+      await ver("Peça um convite ao dono da confecção");
+      await p.goto(`${ENDERECO}/#convite/${randomUUID()}`);
+      await p.reload();
+      await ver("Este convite não vale mais");
+    });
+    await passo("senha curta é recusada com explicação", async () => {
+      await p.goto(`${ENDERECO}/#convite/${await conviteDeDono()}`);
+      await p.reload();
       await campo("E-mail").fill(email);
       await campo("Senha").fill("123");
-      await botao("Criar conta").click();
+      await botao("Criar meu acesso").click();
       await p.locator(".erro", { hasText: "8 caracteres" }).waitFor();
     });
     await passo("criar conta e confecção", async () => {
+      const repetidos = [];
+      p.on("request", (r) => r.url().endsWith("/usar_convite") && repetidos.push(r.url()));
       await campo("Senha").fill(senha);
       await p.locator("form").getByRole("button").click();
       await campo("Nome da confecção").fill("Confecção Teste");
       await botao("Começar").click();
       await ver("Cadastre a facção que vai receber as peças.");
+      assert.deepEqual(repetidos, [], "o convite já foi gasto ao criar a conta");
     });
     await passo("cadastrar facção e lote", async () => {
       await botao("Cadastrar primeira facção").click();
@@ -398,14 +417,52 @@ const prazo = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
       await ver("Nenhuma remessa aberta.");
       assert.equal(await previsto(), "R$0,00");
     });
+    await passo("convidar, entrar pelo convite, tirar e devolver o acesso", async () => {
+      await menu("Cadastros");
+      await p.getByRole("link", { name: "Equipe" }).click();
+      await p.getByRole("heading", { level: 1, name: "Equipe" }).waitFor();
+      await botao("Convidar pessoa").click();
+      await campo("Nome").fill("Wellisom");
+      await botao("Criar convite").click();
+      const link = await campo("Link do convite").inputValue();
+      assert.match(link, /#convite\/[0-9a-f-]{36}$/);
+      await botao("Voltar").click();
+      await ver("Convite criado, ainda não entrou");
+      const deFora = await navegador.newContext({ viewport: { width: 360, height: 740 }, locale: "pt-BR" });
+      const q = await deFora.newPage();
+      q.setDefaultTimeout(5000);
+      await q.goto(link);
+      await q.getByText("Wellisom, este é o seu convite para a equipe de Confecção Teste.").waitFor();
+      const emailDele = `equipe-${randomUUID()}@exemplo.test`;
+      await q.getByLabel("E-mail", { exact: true }).fill(emailDele);
+      await q.getByLabel("Senha", { exact: true }).fill(senha);
+      await q.getByRole("button", { name: "Criar meu acesso" }).click();
+      await q.getByText("Nenhuma remessa aberta.").waitFor();
+      await q.getByRole("navigation").getByRole("link", { name: "Cadastros" }).click();
+      await q.getByRole("heading", { level: 1, name: "Cadastros" }).waitFor();
+      assert.equal(await q.getByRole("link", { name: "Equipe" }).count(), 0);
+      assert.ok(!q.url().includes("convite"));
+      await p.waitForTimeout(PAUSA);
+      await menu("Cadastros");
+      await p.getByRole("link", { name: "Equipe" }).click();
+      await p.reload();
+      await ver(emailDele);
+      await botao("Tirar acesso de Wellisom").click();
+      await p.waitForTimeout(PAUSA);
+      await p.getByRole("dialog").getByRole("button", { name: "Tirar acesso" }).click();
+      await ver("Sem acesso");
+      await q.reload();
+      await q.getByText("Você não tem acesso a nenhuma confecção").waitFor();
+      await botao("Devolver acesso a Wellisom").click();
+      await botao("Tirar acesso de Wellisom").waitFor();
+      await q.waitForTimeout(PAUSA);
+      await q.getByRole("button", { name: "Tentar de novo" }).click();
+      await q.getByRole("heading", { level: 1, name: "Cadastros" }).waitFor();
+      await deFora.close();
+      await menu("Início");
+    });
     await passo("sair, errar a senha e entrar de novo", async () => {
       await botao("Sair da conta").click();
-      await botao("Criar conta").click();
-      await campo("E-mail").fill(email);
-      await campo("Senha").fill(senha);
-      await botao("Criar conta").click();
-      await ver("Este e-mail já tem conta. Toque em Já tenho conta.");
-      await botao("Já tenho conta").click();
       await campo("E-mail").fill(email);
       await campo("Senha").fill("senha-errada");
       await botao("Entrar").click();

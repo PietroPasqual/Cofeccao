@@ -23,7 +23,7 @@ export function useMudanca<T extends HTMLElement>(valor: unknown, tipo: keyof ty
 }
 
 export const idDe = (rota: string) => /^remessa\/([0-9a-f-]{36})$/.exec(rota)?.[1];
-export const nivel = (rota: string) => (idDe(rota) ? 2 : /^(faccao|lote)\//.test(rota) ? 1 : 0);
+export const nivel = (rota: string) => (idDe(rota) ? 2 : /^((faccao|lote)\/|equipe$)/.test(rota) ? 1 : 0);
 const linkDe = (rota: string, tipo = "a") => document.querySelector<HTMLElement>(`main ${tipo}[href="#${CSS.escape(rota)}"]`);
 
 const aproveitarToque = (e: MouseEvent) => {

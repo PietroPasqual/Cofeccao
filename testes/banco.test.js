@@ -33,17 +33,23 @@ const recusa = async (promessa, mensagem) => {
   if (mensagem) assert.match(r.dados.message, mensagem);
   return r.dados;
 };
-async function conta(nome) {
-  const r = await certo(pedir(null, "POST", "/auth/v1/signup", { email: `${nome}-${randomUUID()}@exemplo.test`, password: "senha-de-teste" }));
+const cadastrar = (convite, email = `x-${randomUUID()}@exemplo.test`) =>
+  pedir(null, "POST", "/auth/v1/signup", { email, password: "senha-de-teste", ...(convite && { data: { convite } }) });
+const conviteDeDono = () => certo(rpc("servico", "convidar_dono", { p_nome: "Dono" }));
+const convidar = async (p_nome = "Pessoa", token = a.token, p_empresa_id = empresa, p_chave = randomUUID()) => certo(rpc(token, "convidar_pessoa", { p_empresa_id, p_nome, p_chave }));
+const equipe = (token = a.token) => certo(rpc(token, "equipe", { p_empresa_id: empresa }));
+const mudarAcesso = (id, p_ativo, token = a.token) => rpc(token, "mudar_acesso", { p_empresa_id: empresa, p_user_id: id, p_ativo });
+async function conta(nome, convite) {
+  const r = await certo(cadastrar(convite ?? (await conviteDeDono()), `${nome}-${randomUUID()}@exemplo.test`));
   return { token: r.access_token, id: r.user.id };
 }
 
 let a, b, op, empresa, empresaB;
 before(async () => {
-  [a, b, op] = await Promise.all(["a", "b", "op"].map(conta));
+  [a, b] = await Promise.all(["a", "b"].map((nome) => conta(nome)));
   empresa = await certo(rpc(a.token, "criar_empresa", { p_nome: "Confecção A" }));
   empresaB = await certo(rpc(b.token, "criar_empresa", { p_nome: "Confecção B" }));
-  await certo(pedir("servico", "POST", "/rest/v1/membros", { empresa_id: empresa, user_id: op.id, papel: "operador" }));
+  op = await conta("op", await convidar("Operador"));
 });
 
 const dia = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -284,6 +290,88 @@ test("pagar e desfazer ao mesmo tempo nunca deixa remessa solta em acerto pago",
   }
 });
 
+test("sem convite não dá para criar conta", async () => {
+  await recusa(cadastrar(null));
+  await recusa(cadastrar(randomUUID()));
+  await recusa(cadastrar("qualquer coisa"));
+  await recusa(rpc(null, "convidar_dono", { p_nome: "x" }), /permission denied/);
+  await recusa(rpc(a.token, "convidar_dono", { p_nome: "x" }), /permission denied/);
+});
+
+test("quem entra pelo convite já cai na confecção certa, como operador", async () => {
+  const codigo = await convidar("Wellisom");
+  assert.deepEqual(await certo(rpc(null, "ver_convite", { p_codigo: codigo })), { nome: "Wellisom", confeccao: "Confecção A" });
+  const w = await conta("w", codigo);
+  assert.deepEqual((await ler(w.token, "membros?select=empresa_id,papel")).filter((m) => m.papel === "operador").every((m) => m.empresa_id === empresa), true);
+  assert.deepEqual((await ler(w.token, "empresas")).map((e) => e.id), [empresa]);
+  const pessoa = (await equipe()).find((x) => x.id === w.id);
+  assert.deepEqual([pessoa.nome, pessoa.papel, pessoa.ativo, pessoa.convite], ["Wellisom", "operador", true, null]);
+  assert.match(pessoa.email, /^w-/);
+  assert.equal(await certo(rpc(null, "ver_convite", { p_codigo: codigo })), null);
+  await recusa(rpc(w.token, "convidar_pessoa", { p_empresa_id: empresa, p_nome: "x", p_chave: randomUUID() }), /Só o dono/);
+  await recusa(rpc(w.token, "equipe", { p_empresa_id: empresa }), /Só o dono/);
+  await recusa(mudarAcesso(op.id, false, w.token), /Só o dono/);
+});
+
+test("um convite serve para uma pessoa só, mesmo ao mesmo tempo", async () => {
+  const codigo = await convidar();
+  const r = await Promise.all(Array.from({ length: 5 }, () => cadastrar(codigo)));
+  assert.equal(r.filter((x) => x.ok).length, 1);
+  await recusa(cadastrar(codigo));
+});
+
+test("convite vencido ou cancelado não vale", async () => {
+  const vencido = await convidar("Vencido");
+  await certo(pedir("servico", "PATCH", `/rest/v1/convites?codigo=eq.${vencido}`, { vale_ate: new Date(Date.now() - 1000).toISOString() }));
+  assert.equal(await certo(rpc(null, "ver_convite", { p_codigo: vencido })), null);
+  await recusa(cadastrar(vencido));
+  const cancelado = await convidar("Cancelado");
+  await recusa(rpc(b.token, "cancelar_convite", { p_codigo: cancelado }), /não encontrado/);
+  await recusa(rpc(op.token, "cancelar_convite", { p_codigo: cancelado }), /Só o dono/);
+  await certo(rpc(a.token, "cancelar_convite", { p_codigo: cancelado }));
+  await recusa(cadastrar(cancelado));
+  assert.ok(!(await equipe()).some((x) => x.convite === cancelado));
+});
+
+test("convidar com a mesma chave não cria dois convites, e nome vazio é recusado", async () => {
+  const chave = randomUUID();
+  const codigos = await Promise.all(Array.from({ length: 4 }, () => convidar("Repetida", a.token, empresa, chave)));
+  assert.equal(new Set(codigos).size, 1);
+  assert.equal((await equipe()).filter((x) => x.nome === "Repetida").length, 1);
+  assert.equal((await recusa(rpc(a.token, "convidar_pessoa", { p_empresa_id: empresa, p_nome: " ", p_chave: randomUUID() }), /nome/)).hint, "nome");
+});
+
+test("tirar o acesso vale na hora, e dá para devolver", async () => {
+  const { id } = await base();
+  const x = await conta("x", await convidar("X"));
+  await certo(voltar(id, 1, 0, randomUUID(), x.token));
+  await certo(mudarAcesso(x.id, false));
+  for (const tabela of ["empresas", "faccoes", "remessas_resumo", "painel"]) assert.deepEqual(await ler(x.token, tabela), [], tabela);
+  await recusa(voltar(id, 1, 0, randomUUID(), x.token), /não encontrada/);
+  await recusa(rpc(x.token, "criar_empresa", { p_nome: "Outra" }), /acesso/);
+  assert.equal((await equipe()).find((p) => p.id === x.id).ativo, false);
+  await certo(mudarAcesso(x.id, true));
+  await certo(voltar(id, 1, 0, randomUUID(), x.token));
+  await recusa(mudarAcesso(a.id, false), /dono/);
+  await recusa(rpc(b.token, "mudar_acesso", { p_empresa_id: empresa, p_user_id: x.id, p_ativo: false }), /Só o dono/);
+});
+
+test("quem já tem conta usa o convite depois de entrar, e sem convite não abre confecção", async () => {
+  const c = await conta("solta");
+  await certo(pedir("servico", "DELETE", `/rest/v1/convites?usado_por=eq.${c.id}`));
+  assert.equal(await certo(rpc(c.token, "pode_abrir_confeccao")), false);
+  await recusa(rpc(c.token, "criar_empresa", { p_nome: "Minha" }), /convite/);
+  await certo(rpc(c.token, "usar_convite", { p_codigo: await convidar("Solta") }));
+  assert.deepEqual((await ler(c.token, "empresas")).map((e) => e.id), [empresa]);
+  await recusa(rpc(op.token, "usar_convite", { p_codigo: await convidar("De novo") }), /já faz parte/);
+  await recusa(rpc(c.token, "usar_convite", { p_codigo: randomUUID() }), /já faz parte|não vale/);
+});
+
+test("ninguém lê os convites direto na tabela", async () => {
+  await convidar("Escondido");
+  for (const token of [a.token, op.token, null]) await recusa(pedir(token, "GET", "/rest/v1/convites"), /permission denied/);
+});
+
 test("empresa B não vê nem altera nada da empresa A", async () => {
   const { id, f, l, dados } = await base();
   const t = await certo(voltar(id, 10));
@@ -410,8 +498,7 @@ test("data absurda e nome invisível são recusados", async () => {
 });
 
 test("conta com histórico pode ser apagada, e o histórico fica sem autor", async () => {
-  const d = await conta("d");
-  await certo(pedir("servico", "POST", "/rest/v1/membros", { empresa_id: empresa, user_id: d.id, papel: "operador" }));
+  const d = await conta("d", await convidar("D"));
   const { id } = await base();
   await certo(voltar(id, 7, 0, randomUUID(), d.token));
   await certo(pedir("servico", "DELETE", `/auth/v1/admin/users/${d.id}`));

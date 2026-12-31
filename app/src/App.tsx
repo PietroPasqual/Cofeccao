@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
-import { SEM_CONEXAO } from "./erros";
+import { ErroServidor, SEM_CONEXAO } from "./erros";
 import { hoje } from "./formato";
 import { useAtalhos } from "./atalhos";
 import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
@@ -9,7 +9,8 @@ import { idDe, irParaParte, nivel, trocarTela, voltarAoPonto } from "./movimento
 import { Acertos } from "./telas/Acertos";
 import { Cadastros } from "./telas/Cadastros";
 import { Detalhe } from "./telas/Detalhe";
-import { CriarEmpresa, Entrar, NovaSenha } from "./telas/Entrar";
+import { CriarEmpresa, Entrar, NovaSenha, SemAcesso } from "./telas/Entrar";
+import { Equipe } from "./telas/Equipe";
 import { TelaFaccao, TelaLote } from "./telas/Ligadas";
 import { Inicio, Remessas } from "./telas/Remessas";
 
@@ -54,6 +55,12 @@ function Real() {
   const [presa, setPresa] = useState(false);
   const [linkRuim, setLinkRuim] = useState(false);
   const [trocandoSenha, setTrocandoSenha] = useState(false);
+  const [convite, setConvite] = useState(api.conviteDoLink);
+  useEffect(() => {
+    const ler = () => setConvite(api.conviteDoLink());
+    addEventListener("hashchange", ler);
+    return () => removeEventListener("hashchange", ler);
+  }, []);
   useEffect(() => {
     const { data } = api.supabase.auth.onAuthStateChange((evento, sessao) => {
       if (evento === "PASSWORD_RECOVERY") setTrocandoSenha(true);
@@ -62,25 +69,45 @@ function Real() {
         history.replaceState(null, "", location.pathname);
       } else if (sessao) setLinkRuim(false);
       setPresa(!sessao && evento === "INITIAL_SESSION" && api.temSessaoGuardada());
+      setConvite(api.conviteDoLink());
       setUsuario(sessao?.user.id ?? null);
     });
     return () => data.subscription.unsubscribe();
   }, []);
   if (usuario === undefined || presa) return <main className="largura conteudo"><Carregando erro={presa ? SEM_CONEXAO : undefined} tentar={() => location.reload()} /></main>;
-  if (!usuario) return <Entrar linkRuim={linkRuim} comecaEm={PARAMETROS.has("criar") ? "criar" : "entrar"} />;
+  if (!usuario) return <Entrar key={convite} linkRuim={linkRuim} convite={convite} />;
   return trocandoSenha ? <NovaSenha pronto={() => setTrocandoSenha(false)} /> : <Conta key={usuario} usuario={usuario} />;
 }
 
 function Conta({ usuario }: { usuario: string }) {
   const [membro, setMembro] = useState<api.Membro | null | undefined>(undefined);
+  const [podeAbrir, setPodeAbrir] = useState(false);
+  const [aviso, setAviso] = useState<string>();
   const [erro, setErro] = useState<string>();
   const buscar = useCallback(() => {
     setErro(undefined);
-    api.membro(usuario).then(setMembro, (e: Error) => setErro(e.message));
+    setAviso(undefined);
+    const entrar = async () => {
+      const convite = api.conviteDoLink();
+      let meu = await api.membro(usuario);
+      if (!meu && convite) {
+        if (!(await api.verConvite(convite))) setAviso(api.CONVITE_RUIM);
+        else await api.usarConvite(convite).catch((e: unknown) => {
+          if (!(e instanceof ErroServidor)) throw e;
+          setAviso(e.message);
+        });
+        meu = await api.membro(usuario);
+      }
+      if (!meu) setPodeAbrir(await api.podeAbrirConfeccao());
+      if (convite) history.replaceState(null, "", location.pathname);
+      setMembro(meu);
+    };
+    entrar().catch((e: Error) => setErro(e.message));
   }, [usuario]);
   useEffect(buscar, [buscar]);
   if (membro === undefined || erro) return <main className="largura conteudo"><Carregando erro={erro} tentar={buscar} /></main>;
-  return membro ? <Painel usuario={usuario} membro={membro} /> : <CriarEmpresa pronto={buscar} />;
+  if (membro) return <Painel usuario={usuario} membro={membro} />;
+  return podeAbrir ? <CriarEmpresa pronto={buscar} /> : <SemAcesso aviso={aviso} tentar={buscar} />;
 }
 
 const ESPERA_AVISO = 2500;
@@ -168,11 +195,12 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
 
   const id = idDe(rota);
   const [tipo, chave = ""] = rota.split("/");
-  const cadastro = nivel(rota) === 1;
-  const atual = id ? "remessas" : cadastro ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
+  const cadastro = /^(faccao|lote)\//.test(rota);
+  const equipe = rota === "equipe" && !exemplo && membro.papel === "dono";
+  const atual = id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, ...sessao }}>
-      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/?criar">Criar conta</a></p></div>}
+      {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/">Entrar</a></p></div>}
       <header className="topo">
         <div className="largura">
           <a className="marca" href="#inicio"><Marca />Alinhavo</a>
@@ -187,7 +215,7 @@ function Painel({ usuario, membro, exemplo }: { usuario: string; membro: api.Mem
           </div>
         )}
         <Protecao rota={rota}>
-          {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+          {id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
       <footer className="rodape largura">{exemplo ? <a className="botao" href="/">Sair do teste</a> : <button type="button" onClick={() => void api.sair()}>Sair da conta</button>}

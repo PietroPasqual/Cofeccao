@@ -341,3 +341,62 @@ export function DesfazerAcerto({ fechar, a }: Fechar & { a: api.Acerto }) {
     </Janela>
   );
 }
+
+export function Convidar({ fechar, pronto }: Fechar & { pronto: (convite: api.Convite) => void }) {
+  const { membro, mudou } = useSessao();
+  return (
+    <Janela titulo="Convidar pessoa" botao="Criar convite" fechar={fechar} enviar={async (d, chave) => {
+      if (!d("nome")) throw new ErroCampo("Digite o nome da pessoa.", "nome");
+      const codigo = await api.convidarPessoa(membro.empresa_id, d("nome"), chave);
+      mudou();
+      pronto({ codigo, nome: d("nome") });
+    }}>
+      <Campo nome="nome" rotulo="Nome" maxLength={80} />
+      <p className="suave">Esta pessoa vai lançar remessas, retornos e cadastros. Acertos, pagamentos e equipe continuam só com você.</p>
+    </Janela>
+  );
+}
+
+export function LinkDoConvite({ fechar, codigo, nome }: Fechar & api.Convite) {
+  const { avisar } = useSessao();
+  const link = api.linkDoConvite(codigo);
+  return (
+    <Janela titulo={`Convite de ${nome}`} botao="Copiar convite" fechar={fechar} enviar={async () => {
+      try {
+        await navigator.clipboard.writeText(`${nome}, este é o seu convite para o Alinhavo. Abra o link e crie sua senha: ${link}`);
+      } catch {
+        throw new ErroCampo("Não deu para copiar. Segure o dedo no link e copie.", "link");
+      }
+      fechar();
+      avisar("Convite copiado. Agora cole na conversa com a pessoa.");
+    }}>
+      <p>Copie e mande só para {nome}, pelo WhatsApp. O link vale por 7 dias e serve uma vez.</p>
+      <Campo nome="link" rotulo="Link do convite" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+    </Janela>
+  );
+}
+
+export function CancelarConvite({ fechar, codigo, nome }: Fechar & api.Convite) {
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Cancelar convite" botao="Cancelar convite" perigo fechar={fechar} enviar={async () => {
+      await api.cancelarConvite(codigo);
+      fim("Convite cancelado");
+    }}>
+      <p>O link de {nome} para de funcionar.</p>
+    </Janela>
+  );
+}
+
+export function TirarAcesso({ fechar, p }: Fechar & { p: api.Pessoa }) {
+  const { membro } = useSessao();
+  const fim = useFim(fechar);
+  return (
+    <Janela titulo="Tirar acesso" botao="Tirar acesso" perigo fechar={fechar} enviar={async () => {
+      await api.mudarAcesso(membro.empresa_id, p.id!, false);
+      fim("Acesso tirado");
+    }}>
+      <p>{p.nome ?? p.email} deixa de ver e lançar qualquer coisa. O que já foi lançado continua, e você pode devolver o acesso depois.</p>
+    </Janela>
+  );
+}

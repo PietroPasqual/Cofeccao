@@ -70,6 +70,12 @@ async function testar(env) {
     console.log(passou ? "\nTudo passou." : "\nAlgum teste falhou.");
     process.exit(passou ? 0 : 1);
   }
-  console.log(`\nAlinhavo: ${ENDERECO}\nE-mails de teste: ${banco.MAILPIT_URL}\n`);
+  const resposta = await fetch(`${banco.API_URL}/rest/v1/rpc/convidar_dono`, {
+    method: "POST",
+    headers: { apikey: banco.SECRET_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ p_nome: "Dono de teste" }),
+  });
+  if (!resposta.ok) parar("Não deu para criar o convite de teste. Rode npx supabase migration up e tente de novo.");
+  console.log(`\nAlinhavo: ${ENDERECO}\nPara criar uma conta: ${ENDERECO}/#convite/${await resposta.json()}\nE-mails de teste: ${banco.MAILPIT_URL}\n`);
   spawn(process.execPath, [VITE], { cwd: APP, env, stdio: "inherit" }).on("close", (codigo) => process.exit(codigo ?? 0));
 })();

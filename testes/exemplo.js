@@ -38,7 +38,7 @@ const CAPTURAS = process.env.CAPTURAS;
 
     await passo("abre pela tela de entrada, sem conta", async () => {
       await p.goto(ENDERECO);
-      await p.getByRole("link", { name: "Testar sem criar conta" }).click();
+      await p.getByRole("link", { name: "Testar sem conta" }).click();
       await ver("Exemplo: nada fica salvo.");
       await ver("remessa atrasada");
       assert.match(await cartao("previsto até"), /R\$\s2\.262,80/);
@@ -287,13 +287,13 @@ const CAPTURAS = process.env.CAPTURAS;
       assert.equal(await p.getByRole("dialog").count(), 0);
       await p.setViewportSize({ width: 360, height: 740 });
     });
-    await passo("recarregar volta ao começo e sair leva a criar conta", async () => {
+    await passo("recarregar volta ao começo e sair leva a entrar", async () => {
       await p.reload();
       await menu("Cadastros");
       await p.getByRole("heading", { name: "Facção Linha Reta" }).waitFor();
       assert.equal(await p.getByRole("heading", { name: "Ateliê Novo" }).count(), 0);
-      await p.getByRole("link", { name: "Criar conta" }).click();
-      await p.getByRole("heading", { name: "Criar conta" }).waitFor();
+      await p.getByRole("link", { name: "Entrar" }).click();
+      await p.getByRole("heading", { name: "Entrar" }).waitFor();
     });
     assert.deepEqual(fora, [], "o teste sem conta não pode chamar o servidor");
     assert.deepEqual(erros, []);

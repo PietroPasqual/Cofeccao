@@ -28,6 +28,8 @@ export interface Acerto { id: string; total_centavos: number; pago_em: string | 
 export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "preco_centavos" | "valor_centavos">;
 export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador" }
+export interface Pessoa { id: string | null; nome: string | null; email: string | null; papel: Membro["papel"]; ativo: boolean; convite: string | null; vale_ate: string | null }
+export interface Convite { codigo: string; nome: string }
 export type Filtro = "abertas" | "atrasadas" | "encerradas" | "todas";
 
 export type Contagens = Record<Filtro, number>;
@@ -146,6 +148,15 @@ async function acertos(empresa: string) {
 
 const rpc = <T = void>(nome: string, corpo: object) => certo<T>(supabase.rpc(nome, corpo));
 export const criarEmpresa = (nome: string) => rpc<string>("criar_empresa", { p_nome: nome });
+export const podeAbrirConfeccao = () => rpc<boolean>("pode_abrir_confeccao", {});
+export const equipe = (empresa: string) => rpc<Pessoa[]>("equipe", { p_empresa_id: empresa });
+export const convidarPessoa = (empresa: string, nome: string, chave: string) => rpc<string>("convidar_pessoa", { p_empresa_id: empresa, p_nome: nome, p_chave: chave });
+export const cancelarConvite = (codigo: string) => rpc("cancelar_convite", { p_codigo: codigo });
+export const mudarAcesso = (empresa: string, pessoa: string, ativo: boolean) => rpc("mudar_acesso", { p_empresa_id: empresa, p_user_id: pessoa, p_ativo: ativo });
+export const verConvite = (codigo: string) => rpc<{ nome: string; confeccao: string | null } | null>("ver_convite", { p_codigo: codigo });
+export const usarConvite = (codigo: string) => rpc("usar_convite", { p_codigo: codigo });
+export const linkDoConvite = (codigo: string) => `${location.origin}/#convite/${codigo}`;
+export const conviteDoLink = () => /^#convite\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
   rpc("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
 const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<void>(supabase.from("faccoes").update(dados).eq("id", id));
@@ -191,6 +202,7 @@ const ERROS_LOGIN: Record<string, string> = {
   over_request_rate_limit: "Muitas tentativas. Espere alguns minutos.",
   email_address_not_authorized: "Nesta fase de teste, só os e-mails da equipe recebem o link.",
   signup_disabled: "Novas contas estão fechadas no momento.",
+  unexpected_failure: "O sistema não respondeu. Tente de novo em instantes.",
 };
 const erroLogin = (e: { code?: string | undefined; name: string; message: string }) =>
   new ErroCampo(/after \d+ seconds?/.test(e.message) ? "Você acabou de pedir um e-mail. Espere 1 minuto e tente de novo." : ERROS_LOGIN[e.code ?? ""] ?? (e.name === "AuthRetryableFetchError" ? SEM_CONEXAO : "Não deu para entrar. Tente de novo."));
@@ -202,10 +214,11 @@ export async function entrar(email: string, password: string) {
 function exigirSenha(senha: string) {
   if (senha.length < 8) throw new ErroCampo("Use uma senha com pelo menos 8 caracteres.", "senha");
 }
-export async function criarConta(email: string, password: string) {
+export const CONVITE_RUIM = "Este convite não vale mais. Peça outro a quem convidou você.";
+export async function criarConta(email: string, password: string, convite: string) {
   exigirSenha(password);
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
-  if (error) throw erroLogin(error);
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin, data: { convite } } });
+  if (error) throw error.code === "unexpected_failure" && !(await verConvite(convite)) ? new ErroCampo(CONVITE_RUIM) : erroLogin(error);
   return data.session !== null;
 }
 export async function sair() {

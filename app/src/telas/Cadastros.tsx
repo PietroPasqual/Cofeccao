@@ -14,14 +14,14 @@ export function Cadastros() {
     addEventListener("hashchange", ler);
     return () => removeEventListener("hashchange", ler);
   }, []);
-  const { membro, mudou } = useSessao();
+  const { membro, usuario, mudou } = useSessao();
   const f = useDados(() => api.banco.faccoes(membro.empresa_id), "faccoes");
   const l = useDados(() => api.banco.lotes(membro.empresa_id), "lotes");
   const [janela, setJanela] = useState<"faccao" | "lote" | api.Faccao | api.Lote | null>(null);
   const fechar = () => setJanela(null);
   return (
     <>
-      <Faixa titulo="Cadastros" />
+      <Faixa titulo="Cadastros" acao={membro.papel === "dono" && usuario !== "exemplo" && <a className="botao" href="#equipe">Equipe</a>} />
       <div className="largura conteudo colunas cadastros">
         <div className="filtros abas" role="group" aria-label="Mostrar">
           {ABAS.map(([a, nome]) => {
