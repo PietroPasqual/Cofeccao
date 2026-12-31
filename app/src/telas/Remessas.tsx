@@ -5,10 +5,23 @@ import { atender } from "../atalhos";
 import { BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, Quadro, Vivo, Zap, useDados, useSessao, useTitulo } from "../base";
 import { baixarCsv } from "../csv";
 import { celular, diaMes, fimDaPrevisao, numero, pecas, reais, recado } from "../formato";
-import { Encerrar, NovaFaccao, NovaRemessa, NovoLote, RegistrarRetorno } from "../janelas";
+import { Encerrar, NovaFaccao, NovaRemessa, RegistrarRetorno } from "../janelas";
 
 const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: () => void }) => (
   <div className="vazio"><p>{texto}</p><button type="button" className="principal" onClick={abrir}>{botao}</button></div>
+);
+
+const Comecar = ({ temFaccao, temLote, abrir }: { temFaccao: boolean; temLote: boolean; abrir: () => void }) => (
+  <section className="bloco painel comecar">
+    <h2>Sua primeira remessa</h2>
+    <ol className="passos">
+      <li className={temFaccao ? "feito" : ""}><strong>Facção{temFaccao && <span className="oculto">, feito</span>}</strong><span className="suave">Quem vai costurar.</span></li>
+      <li className={temLote ? "feito" : ""}><strong>Lote{temLote && <span className="oculto">, feito</span>}</strong><span className="suave">O que você cortou e quantas peças.</span></li>
+      <li><strong>Remessa</strong><span className="suave">Quantas peças vão, o preço de cada uma e o dia da entrega.</span></li>
+    </ol>
+    <p>Depois é só registrar o que voltar. O LineM mostra o que falta e soma quanto pagar.</p>
+    <button type="button" className="principal largo" onClick={abrir}>Criar primeira remessa</button>
+  </section>
 );
 
 type Inicio = Parameters<typeof NovaRemessa>[0]["inicio"];
@@ -16,27 +29,29 @@ type Inicio = Parameters<typeof NovaRemessa>[0]["inicio"];
 export function useProximo(inicio?: Inicio) {
   const { membro } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.cadastros(membro.empresa_id), "cadastros");
-  const [janela, setJanela] = useState<"faccao" | "lote" | "remessa" | null>(null);
+  const [janela, setJanela] = useState<"faccao" | "remessa" | null>(null);
   const fechar = () => setJanela(null);
   const temFaccao = !!dados?.faccoes.some((f) => f.ativa);
   const pode = temFaccao && dados!.temLote;
+  const primeira = !!dados && (!dados.temLote || !dados.faccoes.length);
   useEffect(() => {
     if (pode && atender("nova")) setJanela("remessa");
   }, [pode]);
   const passo = !dados ? <Carregando erro={erro} tentar={tentar} />
-    : !temFaccao ? <Passo texto="Cadastre a facção que vai receber as peças." botao={dados.faccoes.length ? "Cadastrar facção" : "Cadastrar primeira facção"} abrir={() => setJanela("faccao")} />
-    : !pode ? <Passo texto="Agora cadastre o lote que você cortou." botao="Cadastrar primeiro lote" abrir={() => setJanela("lote")} />
+    : primeira ? <Comecar temFaccao={temFaccao} temLote={dados.temLote} abrir={() => setJanela("remessa")} />
+    : !temFaccao ? <Passo texto="Cadastre a facção que vai receber as peças." botao="Cadastrar facção" abrir={() => setJanela("faccao")} />
     : null;
   return {
-    comecou: !!dados && (dados.temLote || dados.faccoes.length > 0),
+    comecou: !!dados && !primeira,
+    primeira,
+    lendo: !dados && !erro,
     passo,
     contatos: new Map(dados?.faccoes.map((f) => [f.id, celular(f.contato)])),
     botao: pode && <button type="button" className="principal nova" onClick={() => setJanela("remessa")}><Icone nome="mais" />Nova remessa</button>,
     janelas: dados && (
       <>
         {janela === "faccao" && <NovaFaccao fechar={fechar} />}
-        {janela === "lote" && <NovoLote fechar={fechar} />}
-        {janela === "remessa" && <NovaRemessa fechar={fechar} faccoes={dados.faccoes} lotes={dados.lotes} inicio={inicio} />}
+        {janela === "remessa" && <NovaRemessa fechar={fechar} faccoes={dados.faccoes} lotes={dados.lotes} inicio={inicio} primeira={primeira} />}
       </>
     ),
   };
@@ -59,7 +74,7 @@ export function Inicio() {
     <>
       <div className="faixa"><div className="largura bloco">
         {p.erro && !p.dados ? <h1>Início</h1> : p.dados ? <h1><Vivo>{p.dados.pecas_na_rua ? pecas(p.dados.pecas_na_rua) : "Nenhuma peça"}</Vivo> com as facções</h1> : <h1>Carregando as peças…</h1>}
-        {p.dados ? (
+        {proximo.primeira ? null : p.dados && !proximo.lendo ? (
           <ul className="numeros">
             <li><a className={p.dados.atrasadas ? "alerta" : ""} href={p.dados.atrasadas ? "#remessas/atrasadas" : "#remessas"}><span>{p.dados.atrasadas === 1 ? "Remessa atrasada" : "Remessas atrasadas"}</span><strong><Vivo>{numero(p.dados.atrasadas)}</Vivo></strong><Icone nome="seta" /></a></li>
             <li><a href="#acertos"><span>A pagar</span><strong><Vivo>{reais(p.dados.a_pagar_centavos)}</Vivo></strong><Icone nome="seta" /></a></li>

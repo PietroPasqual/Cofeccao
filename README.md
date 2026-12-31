@@ -14,7 +14,7 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 
 O lote pode ser editado, mas a quantidade não fica abaixo do que já saiu. O preço da remessa pode ser corrigido até ela entrar em um acerto, e a data de entrega, enquanto ela estiver aberta.
 
-A facção e o lote também podem ser cadastrados de dentro da remessa, sem perder o que já foi digitado. O retorno pode ser registrado direto da lista do Início. Quando a facção tem um WhatsApp com DDD, as remessas e os acertos dela ganham um botão que abre a conversa com a mensagem pronta.
+Quem ainda não tem nada cadastrado toca em "Criar primeira remessa" e segue três passos: facção, lote e remessa. A facção e o lote também podem ser cadastrados de dentro da remessa, sem perder o que já foi digitado. O retorno pode ser registrado direto da lista do Início. Quando a facção tem um WhatsApp com DDD, as remessas e os acertos dela ganham um botão que abre a conversa com a mensagem pronta.
 
 Editar e desativar ficam na página da facção ou do lote, que abre ao tocar nele em Cadastros.
 

@@ -27,17 +27,20 @@ function useFim(fechar: () => void) {
   };
 }
 
-export function NovaFaccao({ fechar, pronto }: Fechar & { pronto?: (f: api.Faccao) => void }) {
+interface Encadeada { aviso?: string | false; botao?: string | undefined }
+
+export function NovaFaccao({ fechar, pronto, aviso, botao = "Salvar facção" }: Fechar & Encadeada & { pronto?: (f: api.Faccao) => void }) {
   const { membro, mudou } = useSessao();
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Adicionar facção" botao="Salvar facção" fechar={fechar} enviar={async (d, chave) => {
+    <Janela titulo="Adicionar facção" botao={botao} fechar={fechar} enviar={async (d, chave) => {
       if (!d("nome")) throw new ErroCampo("Digite o nome da facção.", "nome");
       const id = await api.banco.criarFaccao(membro.empresa_id, d("nome"), d("contato"), chave);
       if (!pronto) return fim("Facção salva");
       mudou("Facção salva");
       pronto({ id, nome: d("nome"), contato: d("contato") || null, ativa: true });
     }}>
+      {aviso && <p>{aviso}</p>}
       <Campo nome="nome" rotulo="Nome" maxLength={80} />
       <Campo nome="contato" rotulo="WhatsApp (opcional)" inputMode="tel" maxLength={40} />
     </Janela>
@@ -70,11 +73,11 @@ export function DesativarFaccao({ fechar, f }: Fechar & { f: api.Faccao }) {
   );
 }
 
-export function NovoLote({ fechar, pronto, aviso }: Fechar & { pronto?: (l: api.Lote) => void; aviso?: string | false }) {
+export function NovoLote({ fechar, pronto, aviso, botao = "Salvar lote" }: Fechar & Encadeada & { pronto?: (l: api.Lote) => void }) {
   const { membro, mudou } = useSessao();
   const fim = useFim(fechar);
   return (
-    <Janela titulo="Adicionar lote" botao="Salvar lote" fechar={fechar} enviar={async (d, chave) => {
+    <Janela titulo="Adicionar lote" botao={botao} fechar={fechar} enviar={async (d, chave) => {
       if (!d("modelo")) throw new ErroCampo("Digite o modelo da peça.", "modelo");
       const quantidade = lerInteiro(d("quantidade"), "quantidade");
       if (quantidade < 1) throw new ErroCampo("Digite 1 ou mais.", "quantidade");
@@ -112,31 +115,33 @@ const CAMPOS = ["faccaoId", "loteId", "quantidade", "preco", "prazo"] as const;
 type Rascunho = Partial<Record<(typeof CAMPOS)[number], string>>;
 const juntar = <T extends { id: string }>(lista: T[], novos: T[]) => [...novos.filter((n) => !lista.some((x) => x.id === n.id)), ...lista];
 
-export function NovaRemessa({ fechar, inicio = {}, ...lidos }: Fechar & { faccoes: api.Faccao[]; lotes: api.Lote[]; inicio?: Rascunho }) {
+export function NovaRemessa({ fechar, inicio = {}, primeira = false, ...lidos }: Fechar & { faccoes: api.Faccao[]; lotes: api.Lote[]; inicio?: Rascunho | undefined; primeira?: boolean }) {
+  const [guiada] = useState(primeira);
   const [rascunho, setRascunho] = useState(inicio);
   const [novas, setNovas] = useState<api.Faccao[]>([]);
   const [novos, setNovos] = useState<api.Lote[]>([]);
   const faccoes = juntar(lidos.faccoes.filter((f) => f.ativa), novas);
   const lotes = juntar(lidos.lotes.filter((l) => l.saldo > 0), novos);
   const [tela, setTela] = useState<"faccao" | "lote" | "remessa">(!faccoes.length ? "faccao" : !lotes.length ? "lote" : "remessa");
+  const guiar = (falta: boolean, aviso: string) => (guiada && falta ? { aviso, botao: "Continuar" } : {});
   const voltar = () => (faccoes.length && lotes.length ? setTela("remessa") : fechar());
-  if (tela === "faccao") return <NovaFaccao key="faccao" fechar={voltar} pronto={(f) => {
+  if (tela === "faccao") return <NovaFaccao key="faccao" fechar={voltar} {...guiar(!faccoes.length, "Passo 1 de 3. Quem vai costurar?")} pronto={(f) => {
     setNovas([f, ...novas]);
     setRascunho({ ...rascunho, faccaoId: f.id });
     setTela(lotes.length ? "remessa" : "lote");
   }} />;
-  if (tela === "lote") return <NovoLote key="lote" fechar={voltar} aviso={!lotes.length && "Todos os lotes já foram enviados. Cadastre o próximo corte para criar a remessa."} pronto={(l) => {
+  if (tela === "lote") return <NovoLote key="lote" fechar={voltar} aviso={!lotes.length && "Todos os lotes já foram enviados. Cadastre o próximo corte para criar a remessa."} {...guiar(!lotes.length, "Passo 2 de 3. O que você cortou?")} pronto={(l) => {
     setNovos([l, ...novos]);
     setRascunho({ ...rascunho, loteId: l.id });
     setTela("remessa");
   }} />;
-  return <FormRemessa key="remessa" fechar={fechar} faccoes={faccoes} lotes={lotes} inicio={rascunho} cadastrar={(qual, dados) => {
+  return <FormRemessa key="remessa" fechar={fechar} aviso={guiada && "Passo 3 de 3. O que vai para a facção?"} faccoes={faccoes} lotes={lotes} inicio={rascunho} cadastrar={(qual, dados) => {
     setRascunho(dados);
     setTela(qual);
   }} />;
 }
 
-function FormRemessa({ fechar, faccoes, lotes, inicio, cadastrar }: Fechar & { faccoes: api.Faccao[]; lotes: api.Lote[]; inicio: Rascunho; cadastrar: (qual: "faccao" | "lote", dados: Rascunho) => void }) {
+function FormRemessa({ fechar, aviso, faccoes, lotes, inicio, cadastrar }: Fechar & Encadeada & { faccoes: api.Faccao[]; lotes: api.Lote[]; inicio: Rascunho; cadastrar: (qual: "faccao" | "lote", dados: Rascunho) => void }) {
   const { membro } = useSessao();
   const fim = useFim(fechar);
   const [previa, setPrevia] = useState("");
@@ -206,14 +211,14 @@ function FormRemessa({ fechar, faccoes, lotes, inicio, cadastrar }: Fechar & { f
         fim("Remessa criada");
         if (location.hash === onde) location.hash = `remessa/${id}`;
       }}>
+      {aviso && <p>{aviso}</p>}
       <Escolha nome="faccaoId" rotulo="Facção" opcoes={opcoes.faccoes} inicial={par.faccao} aoLado={novo("faccao", "Outra facção")} />
       <Escolha nome="loteId" rotulo="Lote" opcoes={opcoes.lotes} inicial={par.lote} aoLado={novo("lote", "Outro lote")} />
       <div className="campo">
         <div className="par" ref={campos}>
-          <Campo nome="quantidade" rotulo="Peças" defaultValue={inicio.quantidade} {...contar} />
+          <Campo nome="quantidade" rotulo="Peças" defaultValue={inicio.quantidade} {...contar} aoLado={saldo > 1 && <button type="button" className="discreto" onClick={(e) => preencher(e.currentTarget.form!, { quantidade: String(saldo) })}>Todas</button>} />
           <Campo nome="preco" rotulo="Preço por peça" inputMode="decimal" className="contar" placeholder="2,50" defaultValue={inicio.preco} />
         </div>
-        {saldo > 1 && <div className="atalhos"><button type="button" onClick={(e) => preencher(e.currentTarget.form!, { quantidade: String(saldo) })}>Enviar as {numero(saldo)} do lote</button></div>}
         <p className="suave achados" role="status">{sugerido && precoAtual === sugerido ? "Preço da última remessa deste modelo com esta facção. Confira." : ""}</p>
       </div>
       <div className="campo">
@@ -226,6 +231,7 @@ function FormRemessa({ fechar, faccoes, lotes, inicio, cadastrar }: Fechar & { f
 }
 
 type ComRemessa = Fechar & { r: api.Remessa };
+const encerrada = (valor: number) => (valor ? `Remessa encerrada. ${reais(valor)} em Acertos` : "Remessa encerrada");
 const Qual = ({ r }: { r: api.Remessa }) => <p className="qual"><strong>{r.faccao}</strong>, {r.modelo}</p>;
 
 export function RegistrarRetorno({ fechar, r }: ComRemessa) {
@@ -255,7 +261,7 @@ export function RegistrarRetorno({ fechar, r }: ComRemessa) {
           if (!(e instanceof ErroServidor)) throw e;
           return fim("Retorno registrado, mas a remessa não foi encerrada. Tente encerrar de novo.");
         }
-        fim("Remessa encerrada");
+        fim(encerrada(r.valor_centavos + voltaram.boas * r.preco_centavos));
       }}>
       <Qual r={r} />
       <div className="ensaio">
@@ -331,7 +337,7 @@ export function Encerrar({ fechar, r }: ComRemessa) {
   return (
     <Janela titulo="Encerrar remessa" botao={r.pendentes ? `Encerrar com ${faltantes(r.pendentes)}` : "Encerrar"} perigo={r.pendentes > 0} fechar={fechar} enviar={async () => {
       await api.banco.encerrarRemessa(r);
-      fim("Remessa encerrada");
+      fim(encerrada(r.valor_centavos));
     }}>
       <Qual r={r} />
       <p>

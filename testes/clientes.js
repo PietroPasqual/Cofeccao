@@ -156,13 +156,14 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await cli.campo("E-mail").fill(emailCli);
       await cli.campo("Senha").fill(provisoria);
       await cli.tocar("Entrar");
-      await cli.tocar("Cadastrar primeira facção");
+      await cli.tocar("Criar primeira remessa");
       await cli.campo("Nome").fill("Facção Boa");
-      await cli.tocar("Salvar facção");
-      await cli.ver("Cadastrar primeiro lote");
+      await cli.tocar("Continuar");
+      await cli.ver("Passo 2 de 3.");
+      await cli.tocar("Voltar");
       assert.equal(await cli.botao("Como pagar").count(), 0);
       await cli.p.goto(`${ENDERECO}/#confeccoes`);
-      await cli.botao("Cadastrar primeiro lote").waitFor();
+      await cli.botao("Criar primeira remessa").waitFor();
       assert.equal(await cli.p.getByRole("link", { name: "Pessoas" }).count(), 0);
       await cli.p.goto(`${ENDERECO}/#inicio`);
     });
@@ -182,7 +183,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await bia.campo("E-mail").fill(`bia-${marca}@exemplo.test`);
       await bia.campo("Senha").fill(senha);
       await bia.tocar("Criar meu acesso");
-      await bia.botao("Cadastrar primeira facção").waitFor();
+      await bia.botao("Criar primeira remessa").waitFor();
       await bia.p.context().close();
     });
     const mudar = async (dias) => {
@@ -206,14 +207,14 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     });
     await passo("vencido só consulta e explica como pagar", cli, async () => {
       await mudar(-1);
-      await cli.tocar("Cadastrar primeiro lote");
+      await cli.tocar("Criar primeira remessa");
       await cli.campo("Modelo da peça").fill("Calça");
       await cli.campo("Quantas peças foram cortadas").fill("10");
-      await cli.tocar("Salvar lote");
+      await cli.tocar("Continuar");
       await cli.ver(/O acesso da sua confecção venceu/);
       await cli.p.reload();
       await cli.ver(/Dá para consultar, mas não lançar/);
-      await cli.tocar("Cadastrar primeiro lote");
+      await cli.tocar("Criar primeira remessa");
       await cli.p.getByRole("heading", { name: "O acesso venceu" }).waitFor();
       await cli.p.waitForTimeout(PAUSA);
       const { numero } = await cli.conversa(() => cli.botao("Falar no WhatsApp").click());
@@ -243,11 +244,12 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     await passo("depois de pagar, o cliente volta a lançar", cli, async () => {
       await cli.p.reload();
       await cli.p.getByRole("navigation").getByRole("link", { name: "Início" }).click();
-      await cli.tocar("Cadastrar primeiro lote");
+      await cli.tocar("Criar primeira remessa");
       await cli.campo("Modelo da peça").fill("Calça");
       await cli.campo("Quantas peças foram cortadas").fill("10");
-      await cli.tocar("Salvar lote");
-      await cli.ver("Lote salvo");
+      await cli.tocar("Continuar");
+      await cli.ver("Passo 3 de 3.");
+      await cli.tocar("Voltar");
       assert.equal(await cli.botao("Como pagar").count(), 0);
     });
     await passo("administração troca a senha do cliente", adm, async () => {

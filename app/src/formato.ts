@@ -42,6 +42,8 @@ export function celular(contato: string | null | undefined): string | null {
 }
 export const recado = (r: Remessa) => r.atrasada
   ? `Olá, ${r.faccao}! A entrega de ${r.modelo} era para ${dataCurta(r.prazo)} e ainda faltam ${pecas(r.pendentes)}. Quando consegue entregar?`
+  : r.pendentes === r.quantidade
+  ? `Olá, ${r.faccao}! Confirmando a remessa de ${r.modelo}: ${pecas(r.quantidade)} a ${reais(r.preco_centavos)} cada, com entrega em ${dataCurta(r.prazo)}.`
   : `Olá, ${r.faccao}! Como está a remessa de ${r.modelo}? Faltam ${pecas(r.pendentes)}, com entrega em ${dataCurta(r.prazo)}.`;
 const LETRAS = "abcdefghjkmnpqrstuvwxyz23456789";
 export const senhaProvisoria = () => {

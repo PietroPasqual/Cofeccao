@@ -264,8 +264,8 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
       <footer className="rodape largura">
         <div className="acoes">
           {exemplo ? <a className="botao" href="/">Sair do teste</a> : <>
-            <button type="button" onClick={() => setTrocando(true)}>Trocar senha</button>
-            <button type="button" onClick={() => void api.sair()}>Sair da conta</button>
+            <button type="button" className="discreto" onClick={() => setTrocando(true)}>Trocar senha</button>
+            <button type="button" className="discreto" onClick={() => void api.sair()}>Sair da conta</button>
           </>}
         </div>
         {!adm && <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>}

@@ -141,7 +141,8 @@ const medir = (celular) => {
         await p.getByRole("button", { name: "Entrar", exact: true }).click();
       };
       await entrar(contas.dono.email);
-      await p.getByRole("button", { name: "Cadastrar primeira facção" }).waitFor();
+      await p.getByRole("button", { name: "Criar primeira remessa" }).waitFor();
+      await conferir("16-comeco", titulo("Nenhuma peça com as facções"));
       await p.goto(`${ENDERECO}/#equipe`);
       await conferir("07-equipe", p.getByRole("heading", { name: "Wellisom" }));
       await entrar(contas.adm.email);

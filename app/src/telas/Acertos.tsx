@@ -109,11 +109,11 @@ export function Acertos() {
             </div>
             <div className="pilha">
               <Previsao />
-              <section className="bloco">
+              {pagos.length > 0 && <section className="bloco">
                 <h2>Já pagos</h2>
-                {pagos.length ? fichas(pagos) : <p className="suave">Nenhum acerto pago ainda.</p>}
+                {fichas(pagos)}
                 {dados.cortou && <p className="suave">Mostrando os {api.PAGOS} últimos.</p>}
-              </section>
+              </section>}
             </div>
           </>
         )}

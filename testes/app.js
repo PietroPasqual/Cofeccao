@@ -65,7 +65,9 @@ async function conviteDeDono() {
       await p.goto(ENDERECO);
       await botao("Entrar").waitFor();
       assert.equal(await p.getByRole("button", { name: "Criar conta" }).count(), 0);
-      await ver("Ainda não tem acesso?");
+      await botao("Pedir acesso").waitFor();
+      await botao("Já tenho conta").click();
+      assert.equal(await p.evaluate(() => document.activeElement.name), "email");
       await p.goto(`${ENDERECO}/#convite/${randomUUID()}`);
       await p.reload();
       await ver("Este convite não vale mais");
@@ -85,17 +87,26 @@ async function conviteDeDono() {
       await p.locator("form").getByRole("button").click();
       await campo("Nome da confecção").fill("Confecção Teste");
       await botao("Começar").click();
-      await ver("Cadastre a facção que vai receber as peças.");
+      await ver("Sua primeira remessa");
+      assert.equal(await p.locator(".numeros").count(), 0);
       assert.deepEqual(repetidos, [], "o convite já foi gasto ao criar a conta");
     });
     await passo("cadastrar facção e lote", async () => {
-      await botao("Cadastrar primeira facção").click();
+      await botao("Criar primeira remessa").click();
+      await ver("Passo 1 de 3.");
       await campo("Nome").fill("Facção da Ana");
-      await botao("Salvar facção").click();
-      await botao("Cadastrar primeiro lote").click();
+      await botao("Continuar").click();
+      await ver("Passo 2 de 3.");
+      await botao("Voltar").click();
+      await p.getByRole("listitem").filter({ hasText: "Facção, feito" }).waitFor();
+      await botao("Criar primeira remessa").click();
+      await ver("Passo 2 de 3.");
       await campo("Modelo da peça").fill("Camiseta básica");
       await campo("Quantas peças foram cortadas").fill("500");
-      await botao("Salvar lote").click();
+      await botao("Continuar").click();
+      await ver("Passo 3 de 3.");
+      assert.equal(await campo("Lote").evaluate((s) => s.selectedOptions[0].text), "Camiseta básica (500 para enviar)");
+      await botao("Voltar").click();
       await botao("Nova remessa").waitFor();
     });
     await passo("toque duplo ao abrir não aciona o que está na janela", async () => {

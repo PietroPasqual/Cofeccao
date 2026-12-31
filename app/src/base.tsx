@@ -121,7 +121,7 @@ export class Protecao extends Component<{ rota?: string; children: ReactNode }, 
 
 const Erro = createContext<ErroCampo | null>(null);
 
-export function Campo({ nome, rotulo, ajuda, ...resto }: { nome: string; rotulo: string; ajuda?: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Campo({ nome, rotulo, ajuda, aoLado, ...resto }: { nome: string; rotulo: string; ajuda?: string; aoLado?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   const erro = useContext(Erro);
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
@@ -131,7 +131,7 @@ export function Campo({ nome, rotulo, ajuda, ...resto }: { nome: string; rotulo:
   }, [falhou, erro]);
   return (
     <div className="campo">
-      <label htmlFor={id}>{rotulo}</label>
+      {aoLado ? <div className="rotulo"><label htmlFor={id}>{rotulo}</label>{aoLado}</div> : <label htmlFor={id}>{rotulo}</label>}
       <input ref={ref} id={id} name={nome} autoComplete="off" aria-invalid={falhou || undefined} aria-describedby={falhou ? `${id}-erro` : ajuda ? `${id}-ajuda` : undefined} {...resto} />
       {ajuda && <p className="suave" id={`${id}-ajuda`}>{ajuda}</p>}
       {falhou && <p className="erro" id={`${id}-erro`}>{erro.message}</p>}

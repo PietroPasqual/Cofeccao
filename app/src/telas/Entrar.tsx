@@ -13,13 +13,14 @@ const TEXTOS: Record<Modo, [string, string]> = {
   pedir: ["Peça seu acesso", "Pedir acesso"],
 };
 
-const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) => (
-  <main className="porta">
+const irParaEntrar = () => document.querySelector<HTMLInputElement>(".acesso [name=email]")?.focus();
+
+const Porta = ({ children, pedir }: { children: ReactNode; pedir?: (() => void) | false }) => (
+  <main className={`porta ${pedir ? "vitrine" : ""}`}>
     <div className="apresentacao">
-      <p className="marca"><Marca />LineM</p>
+      <div className="linha"><p className="marca"><Marca />LineM</p>{pedir && <button type="button" className="discreto entrada" onClick={irParaEntrar}>Já tenho conta</button>}</div>
       <h1>Saiba onde está cada peça que saiu para costurar</h1>
       <p className="chamada">Quantas saíram, quantas voltaram e quanto pagar a cada facção.</p>
-      {testar && <a className="botao" href="/?exemplo">Testar sem conta</a>}
       <figure className="exemplo grande">
         <figcaption><span className="nome">Calça sarja</span><br /><span className="suave">Exemplo de remessa com 200 peças a R$&nbsp;2,50</span></figcaption>
         <Barra r={{ boas: 150, defeito: 6, pendentes: 44, faltantes: 0 }} />
@@ -30,6 +31,10 @@ const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) 
         </dl>
         <p className="soma">Valor das boas até agora: <span className="valor">R$ 375,00</span></p>
       </figure>
+      {pedir && <div className="convite">
+        <div className="acoes"><a className="botao principal" href="/?exemplo">Testar sem conta</a><button type="button" onClick={pedir}>Pedir acesso</button></div>
+        <p>São 14 dias grátis, com tudo funcionando.</p>
+      </div>}
     </div>
     <div className="acesso">{children}</div>
   </main>
@@ -88,7 +93,10 @@ function Acesso({ pedir, linkRuim, convite, convidado, conviteRuim }: { pedir: b
     setModo(m);
   };
   return (
-    <Porta testar={!convite}>
+    <Porta pedir={!convite && modo === "entrar" && !conviteRuim && !linkRuim && (() => {
+      trocar("pedir")();
+      scrollTo(0, 0);
+    })}>
       {conviteRuim && <p className="erro" role="alert">{api.CONVITE_RUIM}</p>}
       {convidado && <Boasvindas {...convidado} />}
       {linkRuim && !enviado && <p className="erro" role="alert">Este link venceu ou foi aberto em outro aparelho. Entre com sua senha ou peça outro em Esqueci a senha.</p>}
@@ -117,7 +125,7 @@ function Acesso({ pedir, linkRuim, convite, convidado, conviteRuim }: { pedir: b
         {convite && modo !== "criar" && <button type="button" onClick={trocar("criar")}>Criar meu acesso</button>}
         {modo !== "link" && modo !== "pedir" && <button type="button" onClick={trocar("link")}>Esqueci a senha</button>}
       </div>
-      {!convite && modo === "entrar" && <div className="bloco novo"><h2>Ainda não tem acesso?</h2><p>Teste por 14 dias grátis, com tudo funcionando.</p><button type="button" onClick={trocar("pedir")}>Pedir acesso</button></div>}
+      {(conviteRuim || linkRuim) && modo === "entrar" && <div className="bloco novo"><h2>Ainda não tem acesso?</h2><p>Teste por 14 dias grátis, com tudo funcionando.</p><button type="button" onClick={trocar("pedir")}>Pedir acesso</button></div>}
     </Porta>
   );
 }
