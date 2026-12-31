@@ -349,8 +349,8 @@ export function Entregar({ fechar, para, nome, whatsapp: numero, codigo, email, 
   const link = codigo && api.linkDoConvite(codigo);
   const teste = para === "cliente" ? " São 14 dias grátis, com tudo funcionando." : "";
   const texto = link
-    ? `Olá, ${nome}! Este é o seu convite para o Alinhavo.${teste} Abra o link e crie sua senha: ${link}`
-    : `Olá, ${nome}! Este é o seu acesso ao Alinhavo.\n\nEntre em: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, toque em Trocar senha, no fim da tela.`;
+    ? `Olá, ${nome}! Este é o seu convite para o LineM.${teste} Abra o link e crie sua senha: ${link}`
+    : `Olá, ${nome}! Este é o seu acesso ao LineM.\n\nEntre em: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, toque em Trocar senha, no fim da tela.`;
   return (
     <Janela livre titulo={`${link ? "Convite" : "Acesso"} de ${nome}`} botao={numero ? "Mandar no WhatsApp" : "Copiar mensagem"} outro={numero ? "Copiar mensagem" : undefined} fechar={fechar} enviar={async (_, __, copiar) => {
       if (numero && !copiar) {
@@ -541,7 +541,7 @@ export function ComoPagar({ fechar }: Fechar) {
   const contato = dados?.whatsapp;
   return (
     <Janela livre titulo={vencido ? "O acesso venceu" : "Como pagar"} botao={contato ? "Falar no WhatsApp" : "Entendi"} fechar={fechar} enviar={async () => {
-      if (contato) window.open(whatsapp(contato, "Olá! Quero pagar o acesso da minha confecção ao Alinhavo."), "_blank", "noopener");
+      if (contato) window.open(whatsapp(contato, "Olá! Quero pagar o acesso da minha confecção ao LineM."), "_blank", "noopener");
       fechar();
     }}>
       {vencido && <p>Venceu em {dataCurta(membro.acesso_ate!)}. Tudo o que você lançou está guardado e dá para consultar. Para lançar de novo, é só pagar.</p>}

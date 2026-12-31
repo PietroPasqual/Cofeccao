@@ -31,7 +31,7 @@ function cobrar(c: api.Cliente, como: api.ComoPagar) {
   const venceu = diasAte(c.acesso_ate) < 0;
   const preco = como.valor_centavos ? ` São ${reais(como.valor_centavos)} por mês` : "";
   const pix = como.pix ? `${preco ? "," : " Pague"} no Pix ${como.pix}.` : preco && ".";
-  return `${ola} O acesso de ${c.nome} ao Alinhavo ${venceu ? "venceu" : "vai até"} ${venceu ? "em " : ""}${dataCurta(c.acesso_ate)}.${preco}${pix} Pode me mandar o comprovante por aqui.`;
+  return `${ola} O acesso de ${c.nome} ao LineM ${venceu ? "venceu" : "vai até"} ${venceu ? "em " : ""}${dataCurta(c.acesso_ate)}.${preco}${pix} Pode me mandar o comprovante por aqui.`;
 }
 
 export function Clientes({ so }: { so: boolean }) {
@@ -62,7 +62,7 @@ export function Clientes({ so }: { so: boolean }) {
                     <div><h3>{p.confeccao}</h3><p className="suave">{p.nome}, {telefone(p.whatsapp)}</p>{p.email && <p className="suave">{p.email}</p>}<p className="suave">{situacaoDo(p)}</p></div>
                     <div className="acoes">
                       <button type="button" className={p.vale_ate ? undefined : "principal"} aria-label={`Liberar acesso de ${p.confeccao}`} onClick={() => setJanela({ tipo: "liberar", pedido: p })}>Liberar acesso</button>
-                      <a className="botao" href={whatsapp(p.whatsapp, `Olá, ${p.nome}! Vi seu pedido de acesso ao Alinhavo.`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${p.confeccao}`}>WhatsApp</a>
+                      <a className="botao" href={whatsapp(p.whatsapp, `Olá, ${p.nome}! Vi seu pedido de acesso ao LineM.`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${p.confeccao}`}>WhatsApp</a>
                       <button type="button" aria-label={`Apagar pedido de ${p.confeccao}`} onClick={() => setJanela({ tipo: "apagar", pedido: p })}>Apagar</button>
                     </div>
                   </li>

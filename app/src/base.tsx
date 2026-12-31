@@ -388,7 +388,7 @@ export function BotaoAcao({ acao, className, rotulo, children }: { acao: () => P
 
 export function useTitulo(titulo: string) {
   useEffect(() => {
-    document.title = `${titulo} | Alinhavo`;
+    document.title = `${titulo} | LineM`;
   }, [titulo]);
 }
 

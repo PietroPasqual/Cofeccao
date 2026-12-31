@@ -1,4 +1,4 @@
-# Alinhavo
+# LineM
 
 Controle de remessas e acerto com facções: quantas peças saíram, quantas voltaram e quanto pagar.
 
@@ -108,7 +108,7 @@ O site novo está em https://alinhavo-8z6.pages.dev, no Cloudflare Pages, que n�
 
 | Campo | Valor |
 | --- | --- |
-| Project name | `alinhavo` (vira o endereço, se estiver livre) |
+| Project name | `line-m` (vira o endereço, se estiver livre) |
 | Production branch | `main` |
 | Framework preset | None |
 | Build command | `npm run build` |

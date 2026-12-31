@@ -208,7 +208,7 @@ const CAPTURAS = process.env.CAPTURAS;
       await menu("Cadastros");
       await p.getByRole("link", { name: "Facção Linha Reta" }).click();
       await p.getByRole("heading", { level: 1, name: "Facção Linha Reta" }).waitFor();
-      assert.equal(await p.title(), "Facção Linha Reta | Alinhavo");
+      assert.equal(await p.title(), "Facção Linha Reta | LineM");
       assert.equal(await p.locator("a.remessa").count(), 3);
       await p.locator("a.remessa").first().click();
       await ver("Histórico");

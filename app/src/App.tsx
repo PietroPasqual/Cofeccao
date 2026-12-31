@@ -228,7 +228,7 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
       {!!novos && !clientes && <div className="tarja"><p className="largura"><span>{novos === 1 ? "1 pedido de acesso novo." : `${novos} pedidos de acesso novos.`}</span> <a className="botao" href="#clientes">Ver pedidos</a></p></div>}
       <header className="topo">
         <div className="largura">
-          <a className="marca" href="#inicio"><Marca />Alinhavo</a>
+          <a className="marca" href="#inicio"><Marca />LineM</a>
           {!so && <nav aria-label="Principal">{MENU.map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}</a>)}</nav>}
         </div>
       </header>

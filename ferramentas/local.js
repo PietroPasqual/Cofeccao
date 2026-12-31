@@ -77,6 +77,6 @@ async function testar(env) {
     body: JSON.stringify({ p_nome: "Dono de teste" }),
   });
   if (!resposta.ok) parar("Não deu para criar o convite de teste. Rode npx supabase migration up e tente de novo.");
-  console.log(`\nAlinhavo: ${ENDERECO}\nPara criar uma conta: ${ENDERECO}/#convite/${await resposta.json()}\nE-mails de teste: ${banco.MAILPIT_URL}\n`);
+  console.log(`\nLineM: ${ENDERECO}\nPara criar uma conta: ${ENDERECO}/#convite/${await resposta.json()}\nE-mails de teste: ${banco.MAILPIT_URL}\n`);
   spawn(process.execPath, [VITE], { cwd: APP, env, stdio: "inherit" }).on("close", (codigo) => process.exit(codigo ?? 0));
 })();

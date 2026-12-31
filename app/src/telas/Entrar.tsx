@@ -16,7 +16,7 @@ const TEXTOS: Record<Modo, [string, string]> = {
 const Porta = ({ children, testar }: { children: ReactNode; testar?: boolean }) => (
   <main className="porta">
     <div className="apresentacao">
-      <p className="marca"><Marca />Alinhavo</p>
+      <p className="marca"><Marca />LineM</p>
       <h1>Saiba onde está cada peça que saiu para costurar</h1>
       <p className="chamada">Quantas saíram, quantas voltaram e quanto pagar a cada facção.</p>
       {testar && <a className="botao" href="/?exemplo">Testar sem conta</a>}
@@ -48,7 +48,7 @@ export function Entrar({ linkRuim, convite, pedir }: { linkRuim: boolean; convit
 }
 
 const Boasvindas = ({ nome, dono, confeccao }: api.Convidado) => dono
-  ? <p>{nome}, seu acesso ao Alinhavo está liberado{confeccao && <> para <strong>{confeccao}</strong></>}. São 14 dias grátis, com tudo funcionando.</p>
+  ? <p>{nome}, seu acesso ao LineM está liberado{confeccao && <> para <strong>{confeccao}</strong></>}. São 14 dias grátis, com tudo funcionando.</p>
   : <p>{nome}, este é o seu convite para a equipe de <strong>{confeccao}</strong>.</p>;
 
 function Pedir({ enviado }: { enviado: (texto: string) => void }) {
@@ -71,8 +71,8 @@ function Pedir({ enviado }: { enviado: (texto: string) => void }) {
         <Campo nome="whatsapp" rotulo="WhatsApp" type="tel" autoComplete="tel-national" maxLength={40} ajuda="Com DDD. Usamos só para falar do seu acesso." />
         <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" maxLength={200} ajuda="É com ele que você vai entrar." />
       </Formulario>
-      {contato && <a className="botao" href={whatsapp(contato, "Olá! Quero testar o Alinhavo na minha confecção.")} target="_blank" rel="noreferrer">Prefiro falar no WhatsApp</a>}
-      <p className="suave">Sua confecção já usa o Alinhavo? Peça o acesso ao dono.</p>
+      {contato && <a className="botao" href={whatsapp(contato, "Olá! Quero testar o LineM na minha confecção.")} target="_blank" rel="noreferrer">Prefiro falar no WhatsApp</a>}
+      <p className="suave">Sua confecção já usa o LineM? Peça o acesso ao dono.</p>
     </section>
   );
 }
