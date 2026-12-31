@@ -7,7 +7,8 @@ const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env;
 if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY) throw new Error("Defina API_URL, PUBLISHABLE_KEY e SECRET_KEY. Veja o README.");
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${API_URL}/`)) throw new Error("Estes testes só rodam no Supabase local.");
 
-async function pedir(token, metodo, caminho, corpo) {
+const umaOrigem = () => Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
+async function pedir(token, metodo, caminho, corpo, origem = caminho.endsWith("/pedir_acesso") && umaOrigem()) {
   const r = await fetch(`${API_URL}${caminho}`, {
     method: metodo,
     headers: {
@@ -15,6 +16,7 @@ async function pedir(token, metodo, caminho, corpo) {
       ...(token && token !== "servico" ? { authorization: `Bearer ${token}` } : {}),
       "content-type": "application/json",
       prefer: "return=representation",
+      ...(origem && { "x-forwarded-for": origem }),
     },
     body: corpo && JSON.stringify(corpo),
   });
@@ -374,6 +376,44 @@ test("quem já tem conta usa o convite depois de entrar, e sem convite não abre
 
 const pedido = (extra = {}, token = null) =>
   rpc(token, "pedir_acesso", { p_nome: "Ana", p_confeccao: "Ateliê da Ana", p_whatsapp: `(11) 9${String(Math.random()).slice(2, 10)}`, p_email: "ana@exemplo.test", p_chave: randomUUID(), ...extra });
+test("um visitante sozinho não fecha o formulário de pedidos para os outros", async () => {
+  const pedirDe = (origem) => pedir(null, "POST", "/rest/v1/rpc/pedir_acesso", { p_nome: "Robô", p_confeccao: "Robô", p_whatsapp: `(11) 9${String(Math.random()).slice(2, 10)}`, p_email: "robo@exemplo.test", p_chave: randomUUID() }, origem);
+  const origem = umaOrigem();
+  for (let i = 0; i < 5; i++) await certo(pedirDe(origem));
+  await recusa(pedirDe(origem), /muitos pedidos/);
+  const rede = `2001:db8:${Math.floor(Math.random() * 9999)}:2`;
+  for (let i = 1; i <= 5; i++) await certo(pedirDe(`${rede}::${i}`));
+  await recusa(pedirDe(`${rede}::9`), /muitos pedidos/);
+  await certo(pedirDe(umaOrigem()));
+  await certo(pedirDe("desconhecido"));
+  await certo(pedir("servico", "DELETE", "/rest/v1/pedidos?email=eq.robo@exemplo.test"));
+});
+
+test("com a conta aberta não dá para trocar o e-mail e chegar à senha por ele", async () => {
+  const c = await conta("aberta");
+  const email = await emailDe(c.id);
+  await recusa(pedir(c.token, "PUT", "/auth/v1/user", { email: `ladrao-${randomUUID()}@exemplo.test` }));
+  await recusa(pedir("servico", "PUT", `/auth/v1/admin/users/${c.id}`, { phone: "5511999998888" }));
+  assert.equal(await emailDe(c.id), email);
+  assert.equal((await certo(pedir(c.token, "GET", "/auth/v1/user"))).new_email, undefined);
+});
+
+test("a equipe vê o histórico das remessas, mas não o de convites e exclusões", async () => {
+  const { id } = await base();
+  assert.ok((await ler(op.token, `eventos?remessa_id=eq.${id}`)).length >= 1);
+  assert.deepEqual(await ler(op.token, "eventos?remessa_id=is.null"), []);
+  assert.ok((await ler(a.token, "eventos?remessa_id=is.null&tipo=eq.convite_usado")).length >= 1);
+  assert.deepEqual(await ler(b.token, `eventos?empresa_id=eq.${empresa}`), []);
+});
+
+test("o registro da administração fica fora da API", async () => {
+  for (const token of [adm.token, a.token, null, "servico"])
+    for (const tabela of ["registro", "origem_dos_pedidos"]) {
+      await recusa(pedir(token, "GET", `/rest/v1/${tabela}`));
+      assert.equal((await fetch(`${API_URL}/rest/v1/${tabela}`, { headers: { apikey: token === "servico" ? SECRET_KEY : PUBLISHABLE_KEY, "accept-profile": "interno" } })).ok, false);
+    }
+});
+
 async function clienteNovo(nome = `Ateliê ${randomUUID()}`) {
   await certo(pedido({ p_confeccao: nome }));
   const [p] = (await certo(rpc(adm.token, "pedidos_abertos"))).filter((x) => x.confeccao === nome);

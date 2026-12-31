@@ -65,7 +65,14 @@ Uma conta só vira administração no editor de SQL do Supabase:
 select public.tornar_administrador(id) from auth.users where email = 'email-da-pessoa';
 ```
 
-O bloqueio fica no banco: sem convite válido, nenhuma conta é criada, nem pelo painel do Supabase.
+O bloqueio fica no banco: sem convite válido, nenhuma conta é criada, nem pelo painel do Supabase. O e-mail de uma conta também não muda pelo site nem pelo painel, só pelo editor de SQL.
+
+O banco anota cada mudança na chave Pix, nos pagamentos, nos vencimentos e em quem administra. Para ver as últimas:
+
+```sql
+select r.criado_em, u.email, r.tabela, r.acao, r.antes, r.depois
+from interno.registro r left join auth.users u on u.id = r.quem order by r.id desc limit 50;
+```
 
 ## Pastas
 

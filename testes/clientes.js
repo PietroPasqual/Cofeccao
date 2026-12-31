@@ -25,6 +25,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
   const abrir = async (largura = 360) => {
     const contexto = await navegador.newContext({ viewport: { width: largura, height: 740 }, locale: "pt-BR", permissions: ["clipboard-read", "clipboard-write"] });
     await contexto.route("https://wa.me/**", (r) => r.fulfill({ contentType: "text/html", body: "conversa" }));
+    await contexto.route("**/rpc/pedir_acesso", (r) => r.continue({ headers: { ...r.request().headers(), "x-forwarded-for": `10.${[1, 2, 3].map(() => Math.floor(Math.random() * 250)).join(".")}` } }));
     const p = await contexto.newPage();
     p.setDefaultTimeout(6000);
     p.on("pageerror", (e) => erros.push(e.message));
