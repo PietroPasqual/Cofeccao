@@ -316,7 +316,7 @@ export const desligarCelular = async (factorId: string) => {
   if (error) throw erroLogin(error);
 };
 export const celulares = async (): Promise<Celular[]> =>
-  (await todosOsCelulares()).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => ({ id: f.id, nome: f.friendly_name ?? "Celular", criado_em: f.created_at }));
+  (await todosOsCelulares()).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => ({ id: f.id, nome: f.friendly_name ?? "Celular", criado_em: f.created_at })).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
 export async function ligarCelular(friendlyName: string): Promise<CelularNovo> {
   for (const f of await todosOsCelulares()) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
   const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", issuer: "LineM", friendlyName });

@@ -39,15 +39,15 @@ async function prepararContas() {
   };
   const adm = await criar("adm", await rpc("convidar_dono", { p_nome: "Administração" }));
   await rpc("tornar_administrador", { p_user_id: adm.id });
-  const novato = await criar("novato", await rpc("convidar_dono", { p_nome: "Novato" }));
-  await rpc("tornar_administrador", { p_user_id: novato.id });
   Object.assign(adm, await ligarCelular(adm.token));
   const adms = Object.fromEntries(await Promise.all(TELAS.map(async ({ nome }) => {
     const um = await criar(`adm-${nome}`, await rpc("convidar_dono", { p_nome: "Administração" }));
     await rpc("tornar_administrador", { p_user_id: um.id });
     const { token, chave } = await ligarCelular(um.token, "Ana");
     await ligarCelular(token, "Wellisom Aparecido dos Santos");
-    return [nome, { ...um, chave }];
+    const novato = await criar(`novato-${nome}`, await rpc("convidar_dono", { p_nome: "Novato" }));
+    await rpc("tornar_administrador", { p_user_id: novato.id });
+    return [nome, { ...um, chave, novato }];
   })));
   const cliente = async (p_confeccao) => {
     const pedido = await rpc("cadastrar_cliente", { p_nome: "Ana Paula", p_confeccao, p_whatsapp: "11966665555", p_email: `ana-${marca}@exemplo.test`, p_chave: randomUUID() }, adm.token);
@@ -63,7 +63,7 @@ async function prepararContas() {
   await convidar("Wellisom");
   await rpc("registrar_pagamento", { p_empresa_id: empresa_id, p_valor_centavos: 9900, p_meses: 1, p_chave: randomUUID() }, adm.token);
   for (const p_user_id of [maria.id, dono.id]) await rpc("pedir_exclusao", { p_empresa_id: empresa_id, p_user_id }, dono.token);
-  return { adms, novato, dono, empresa: empresa_id, confeccao };
+  return { adms, dono, empresa: empresa_id, confeccao };
 }
 
 const medir = (celular) => {
@@ -156,7 +156,7 @@ const medir = (celular) => {
       await conferir("16-comeco", titulo("Nenhuma peça com as facções"));
       await p.goto(`${ENDERECO}/#equipe`);
       await conferir("07-equipe", p.getByRole("heading", { name: "Wellisom" }));
-      await entrar(contas.novato.email);
+      await entrar(contas.adms[nome].novato.email);
       await conferir("17-ligar-celular", p.getByLabel("De quem é o celular?"));
       await p.getByLabel("De quem é o celular?").fill(nome);
       await p.getByRole("button", { name: "Continuar" }).click();
