@@ -71,6 +71,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     const { user } = await chamar("/auth/v1/signup", { email: emailAdm, password: senha, data: { convite } }, PUBLISHABLE_KEY);
     await chamar("/rest/v1/rpc/tornar_administrador", { p_user_id: user.id });
     const adm = await abrir();
+    await adm.p.clock.install();
     const menu = async (name) => {
       await adm.p.waitForTimeout(PAUSA);
       await adm.p.getByRole("navigation").getByRole("link", { name }).click();
@@ -85,7 +86,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await menu("Confecções");
       await adm.campo("Buscar confecção ou dono").fill(qual);
       await adm.p.waitForTimeout(PAUSA);
-      await adm.p.getByRole("link", { name: qual }).click();
+      await adm.p.locator("a.remessa", { hasText: qual }).click();
       await adm.p.getByRole("heading", { level: 1, name: qual }).waitFor();
     };
     await passo("a conta da administração entra na versão dela, sem as telas da confecção", adm, async () => {
@@ -129,8 +130,8 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
     });
     const emailCli = `cli-${marca}@exemplo.test`;
     let provisoria;
-    await passo("administração vê o pedido e cria o e-mail e a senha", adm, async () => {
-      await adm.p.reload();
+    await passo("o pedido aparece sozinho para a administração, que cria o e-mail e a senha", adm, async () => {
+      await adm.p.clock.fastForward("01:01");
       await menu(/^Pedidos/);
       await adm.p.locator("nav .novos").waitFor();
       await naLista(nome).getByText("Novo", { exact: true }).waitFor();

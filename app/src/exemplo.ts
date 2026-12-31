@@ -94,16 +94,25 @@ export function criarExemplo(): Banco {
     },
     acertos: async () => {
       const todas = linhas();
-      const feitos = e.acertos.map((a): Acerto => ({ id: ida(a.id), total_centavos: a.totalCentavos, pago_em: a.pagoEm, faccao: { nome: e.faccoes.find((f) => f.id === a.faccaoId)!.nome }, itens: todas.filter((r) => r.acerto_id === ida(a.id)) })).reverse();
+      const feitos = e.acertos.map((a): Acerto => {
+        const { nome, contato } = e.faccoes.find((f) => f.id === a.faccaoId)!;
+        return { id: ida(a.id), total_centavos: a.totalCentavos, pago_em: a.pagoEm, faccao: { nome, contato: contato || null }, itens: todas.filter((r) => r.acerto_id === ida(a.id)) };
+      }).reverse();
       return {
         prontas: todas.filter((r) => r.status === "encerrada" && !r.acerto_id).sort((a, b) => a.faccao.localeCompare(b.faccao, "pt-BR")),
         feitos: [...feitos.filter((a) => !a.pago_em), ...feitos.filter((a) => a.pago_em)],
         cortou: false,
       };
     },
-    criarFaccao: async (_, nome, contato) => mudar(() => R.criarFaccao(e, { nome, contato })),
+    criarFaccao: async (_, nome, contato) => {
+      mudar(() => R.criarFaccao(e, { nome, contato }));
+      return ida(e.faccoes.at(-1)!.id);
+    },
     mudarFaccao: async (id, d) => mudar(() => (d.ativa === undefined ? R.editarFaccao(e, volta(id), { nome: d.nome ?? "", contato: d.contato ?? "" }) : R.mudarFaccao(e, volta(id), d.ativa))),
-    criarLote: async (_, modelo, quantidade) => mudar(() => R.criarLote(e, { modelo, quantidade })),
+    criarLote: async (_, modelo, quantidade) => {
+      mudar(() => R.criarLote(e, { modelo, quantidade }));
+      return ida(e.lotes.at(-1)!.id);
+    },
     editarLote: async (id, modelo, quantidade) => mudar(() => R.editarLote(e, volta(id), { modelo, quantidade })),
     criarRemessa: async (d) => {
       mudar(() => R.criarRemessa(e, { faccaoId: volta(d.faccao), loteId: volta(d.lote), quantidade: d.quantidade, preco: (d.preco / 100).toFixed(2), prazo: d.prazo, chave: d.chave }));

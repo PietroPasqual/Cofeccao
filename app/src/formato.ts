@@ -1,3 +1,4 @@
+import type { Remessa } from "./api";
 import { ErroCampo } from "./erros";
 
 export const numero = (n: number) => n.toLocaleString("pt-BR");
@@ -35,6 +36,13 @@ export const previstoCentavos = (lista: { valor_centavos: number; pendentes: num
   lista.reduce((t, r) => t + r.valor_centavos + r.pendentes * r.preco_centavos, 0);
 export const telefone = (n: string) => n.replace(/^(\d\d)(\d{4,5})(\d{4})$/, "($1) $2-$3");
 export const whatsapp = (n: string, texto: string) => `https://wa.me/55${n}?text=${encodeURIComponent(texto)}`;
+export function celular(contato: string | null | undefined): string | null {
+  const n = (contato ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").replace(/^0/, "");
+  return /^\d{10,11}$/.test(n) ? n : null;
+}
+export const recado = (r: Remessa) => r.atrasada
+  ? `Olá, ${r.faccao}! A entrega de ${r.modelo} era para ${dataCurta(r.prazo)} e ainda faltam ${pecas(r.pendentes)}. Quando consegue entregar?`
+  : `Olá, ${r.faccao}! Como está a remessa de ${r.modelo}? Faltam ${pecas(r.pendentes)}, com entrega em ${dataCurta(r.prazo)}.`;
 const LETRAS = "abcdefghjkmnpqrstuvwxyz23456789";
 export const senhaProvisoria = () => {
   const sorteio = [...crypto.getRandomValues(new Uint32Array(10))].map((n) => LETRAS[n % LETRAS.length]).join("");

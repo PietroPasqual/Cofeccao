@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import type { Membro, Remessa } from "./api";
 import { palavras } from "./busca";
 import { ErroCampo, ErroServidor } from "./erros";
-import { boas, dataCurta, faltantes, numero, pecas, prazo, reais } from "./formato";
+import { boas, dataCurta, faltantes, numero, pecas, prazo, reais, whatsapp } from "./formato";
 import { useMudanca, veioDeLista } from "./movimento";
 
 export const FRESCO = 30_000;
@@ -78,6 +78,7 @@ const ICONES = {
   mais: "M12 5v14M5 12h14",
   seta: "M9 5l7 7-7 7",
   volta: "M15 5l-7 7 7 7",
+  abre: "M5 9l7 7 7-7",
   alerta: "M12 4l9 16H3zM12 10v4M12 17h.01",
   ordem: "M12 5v14M6 13l6 6 6-6",
 };
@@ -139,15 +140,15 @@ export function Campo({ nome, rotulo, ajuda, ...resto }: { nome: string; rotulo:
 }
 
 const MUITAS = 10;
-interface PropsEscolha { nome: string; rotulo: string; opcoes: [string, string][] }
+interface PropsEscolha { nome: string; rotulo: string; opcoes: [string, string][]; inicial?: string | undefined; aoLado?: ReactNode }
 
 export const Escolha = (props: PropsEscolha) => (props.opcoes.length > MUITAS ? <EscolhaDigitada {...props} /> : <EscolhaCurta {...props} />);
 
-function EscolhaDigitada({ nome, rotulo, opcoes }: PropsEscolha) {
+function EscolhaDigitada({ nome, rotulo, opcoes, inicial = "", aoLado }: PropsEscolha) {
   const erro = useContext(Erro);
   const id = useId();
-  const [valor, setValor] = useState("");
-  const [texto, setTexto] = useState("");
+  const [valor, setValor] = useState(inicial);
+  const [texto, setTexto] = useState(() => opcoes.find(([v]) => v === inicial)?.[1] ?? "");
   const [aberta, setAberta] = useState(false);
   const [marcada, setMarcada] = useState(0);
   const guardado = useRef<HTMLInputElement>(null);
@@ -175,7 +176,7 @@ function EscolhaDigitada({ nome, rotulo, opcoes }: PropsEscolha) {
   };
   return (
     <div className="campo escolha">
-      <label htmlFor={id}>{rotulo}</label>
+      <div className="rotulo"><label htmlFor={id}>{rotulo}</label>{aoLado}</div>
       <input ref={guardado} type="hidden" name={nome} value={valor} />
       <input id={id} role="combobox" autoComplete="off" placeholder="Digite para achar" value={texto}
         aria-expanded={aberta} aria-controls={`${id}-lista`} aria-autocomplete="list"
@@ -214,14 +215,14 @@ function EscolhaDigitada({ nome, rotulo, opcoes }: PropsEscolha) {
   );
 }
 
-function EscolhaCurta({ nome, rotulo, opcoes }: PropsEscolha) {
+function EscolhaCurta({ nome, rotulo, opcoes, inicial, aoLado }: PropsEscolha) {
   const erro = useContext(Erro);
   const id = useId();
   const falhou = erro?.campo === nome;
   return (
     <div className="campo">
-      <label htmlFor={id}>{rotulo}</label>
-      <select id={id} name={nome} aria-invalid={falhou || undefined} aria-describedby={falhou ? `${id}-erro` : undefined}>
+      <div className="rotulo"><label htmlFor={id}>{rotulo}</label>{aoLado}</div>
+      <select id={id} name={nome} defaultValue={inicial} aria-invalid={falhou || undefined} aria-describedby={falhou ? `${id}-erro` : undefined}>
         {opcoes.length !== 1 && <option value="">Escolher</option>}
         {opcoes.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
@@ -427,17 +428,25 @@ export const Voltar = ({ para = "remessas" }: { para?: string }) => (
   }}><Icone nome="volta" />Voltar</a>
 );
 
-export function ListaRemessas({ lista }: { lista: Remessa[] }) {
+export const Zap = ({ para, nome, texto }: { para: string; nome: string; texto: string }) =>
+  <a className="botao" href={whatsapp(para, texto)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${nome}`}>WhatsApp</a>;
+
+export const Dobra = ({ resumo, className = "", children }: { resumo: ReactNode; className?: string; children: ReactNode }) => (
+  <details className={`dobra ${className}`}><summary>{resumo}<Icone nome="abre" /></summary><div className="bloco">{children}</div></details>
+);
+
+export function ListaRemessas({ lista, acao }: { lista: Remessa[]; acao?: (r: Remessa) => ReactNode }) {
   const { memoria } = useSessao();
   return (
     <ul className="lista">
       {lista.map((r) => (
-        <li key={r.id}>
+        <li key={r.id} className={acao && "comacao"}>
           <a className="remessa" href={`#remessa/${r.id}`} onClick={() => memoria.set(`previa-${r.id}`, { dados: r, versao: -1, em: 0 })}>
             <span className="quem"><strong className="nome">{r.faccao}</strong><span className="suave">{r.modelo}</span></span>
             <span className={`prazo ${r.atrasada ? "atrasada" : ""}`}>{prazo(r)}</span>
-            <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}{situacao(r)}</span>
+            <span className="andamento">{r.status !== "cancelada" && <Barra r={r} />}<span className="texto">{situacao(r)}</span></span>
           </a>
+          {acao?.(r)}
         </li>
       ))}
     </ul>

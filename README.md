@@ -14,6 +14,10 @@ Controle de remessas e acerto com facções: quantas peças saíram, quantas vol
 
 O lote pode ser editado, mas a quantidade não fica abaixo do que já saiu. O preço da remessa pode ser corrigido até ela entrar em um acerto, e a data de entrega, enquanto ela estiver aberta.
 
+A facção e o lote também podem ser cadastrados de dentro da remessa, sem perder o que já foi digitado. O retorno pode ser registrado direto da lista do Início. Quando a facção tem um WhatsApp com DDD, as remessas e os acertos dela ganham um botão que abre a conversa com a mensagem pronta.
+
+Editar e desativar ficam na página da facção ou do lote, que abre ao tocar nele em Cadastros.
+
 No computador, a tecla `N` cria uma remessa e a `/` abre a busca. Os atalhos podem ser desligados no rodapé.
 
 ## Quem entra
@@ -38,9 +42,9 @@ O dono pede em Cadastros, Equipe, e pode desistir até a administração confirm
 ## Clientes e pagamento
 
 1. A confecção interessada toca em "Pedir acesso" e preenche o formulário ou chama no WhatsApp.
-2. A administração abre Pedidos, toca em "Liberar acesso" e manda o e-mail e a senha pelo WhatsApp. Também dá para cadastrar um cliente sem pedido. O teste tem 14 dias, com tudo funcionando.
+2. A administração abre Pedidos, toca em "Liberar acesso" e manda o e-mail e a senha pelo WhatsApp. Também dá para cadastrar um cliente sem pedido. O teste tem 14 dias, com tudo funcionando. Pedidos novos aparecem sozinhos em até um minuto.
 3. Nos últimos 5 dias, o dono vê o aviso e a chave Pix.
-4. Quando o Pix cai, a administração abre a confecção e registra o pagamento, que soma os meses ao tempo que resta. O último pagamento pode ser desfeito.
+4. Quando o Pix cai, a administração registra o pagamento em Confecções, que soma os meses ao tempo que resta. O último pagamento pode ser desfeito.
 5. Sem pagamento, a confecção só consulta. Nada é apagado.
 
 O WhatsApp, a chave Pix e o valor por mês ficam em Ajustes. Uma confecção sem vencimento nunca é cortada.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as api from "../api";
-import { Barra, Carregando, Faixa, Vivo, Voltar, useDados, useSessao } from "../base";
-import { boas, dataCurta, numero, pecas, prazo, quando, reais } from "../formato";
+import { Barra, Carregando, Dobra, Faixa, Vivo, Voltar, Zap, useDados, useSessao } from "../base";
+import { boas, celular, dataCurta, numero, pecas, prazo, quando, reais, recado } from "../formato";
 import { Cancelar, CorrigirPreco, CorrigirQuantidade, Encerrar, Estornar, MudarPrazo, RegistrarRetorno } from "../janelas";
 
 const n = (v: unknown) => numero(Number(v));
@@ -37,13 +37,15 @@ export function Detalhe({ id }: { id: string }) {
   const { dados, erro, tentar } = useDados(() => api.banco.detalhe(id), `remessa-${id}`);
   const [janela, setJanela] = useState<Aberta>(null);
   const fechar = () => setJanela(null);
-  const { usuario, memoria } = useSessao();
+  const { usuario, memoria, membro } = useSessao();
+  const { dados: faccoes } = useDados(() => api.banco.faccoes(membro.empresa_id), "faccoes");
   const [previa] = useState(memoria.get(`previa-${id}`)?.dados as api.Remessa | undefined);
   const r = dados === undefined ? previa : dados;
   if (r === undefined) return <><Faixa titulo="Remessa" antes={<Voltar />}><p>&nbsp;</p><p className="invisivel"><span className="prazo">Entrega</span></p></Faixa><div className="largura conteudo"><Carregando erro={erro} tentar={tentar} /></div></>;
   if (!r) return <><Faixa titulo="Remessa não encontrada" /><div className="largura conteudo"><a className="botao" href="#remessas">Ver todas as remessas</a></div></>;
   const esperando = <Carregando erro={erro} tentar={tentar} />;
   const aberta = r.status === "aberta";
+  const contato = celular(faccoes?.find((f) => f.id === r.faccao_id)?.contato);
   const voltou = r.boas + r.defeito > 0;
   return (
     <>
@@ -66,6 +68,7 @@ export function Detalhe({ id }: { id: string }) {
             <div className="acoes decisao">
               {r.pendentes > 0 && <button type="button" className="principal" onClick={() => setJanela("retorno")}>Registrar retorno</button>}
               <button type="button" className={r.pendentes > 0 ? "" : "principal"} onClick={() => setJanela("encerrar")}>Encerrar remessa</button>
+              {contato && r.pendentes > 0 && <Zap para={contato} nome={r.faccao} texto={recado(r)} />}
             </div>
           )}
           {r.status === "encerrada" && (r.pago_em ? <p>Esta remessa já foi paga.</p> : <a className="botao principal" href={r.acerto_id ? "#acertos" : "#acertos/prontas"}>{r.acerto_id ? "Ver o acerto" : "Ir para o acerto"}</a>)}
@@ -85,16 +88,15 @@ export function Detalhe({ id }: { id: string }) {
         </div>
         <div className="pilha">
           {r.status !== "cancelada" && !r.pago_em && (
-            <section className="bloco">
-              <h2>Algo está errado?</h2>
-              {r.acerto_id ? <p className="suave">Para corrigir o preço, desfaça antes o acerto.</p> : <div className="acoes">
+            r.acerto_id ? <p className="suave">Para corrigir o preço, desfaça antes o acerto.</p> : <Dobra className="painel" resumo={<h2>Algo está errado?</h2>}>
+              <div className="acoes">
                 {aberta && <button type="button" onClick={() => setJanela("corrigir")}>Corrigir quantidade enviada</button>}
                 <button type="button" onClick={() => setJanela("preco")}>Corrigir preço por peça</button>
                 {aberta && <button type="button" onClick={() => setJanela("prazo")}>Mudar data de entrega</button>}
                 {aberta && !voltou && <button type="button" className="perigo" onClick={() => setJanela("cancelar")}>Cancelar remessa</button>}
-              </div>}
+              </div>
               {aberta && voltou && <p className="suave">Para cancelar a remessa, desfaça antes o que está em “O que voltou”.</p>}
-            </section>
+            </Dobra>
           )}
           <section className="bloco">
             <h2>Histórico</h2>

@@ -8,10 +8,10 @@ const iniciais = (nome: string) => {
   return [partes[0], partes.length > 1 && !nome.includes("@") ? partes.at(-1) : ""].map((p) => [...(p || "")][0] ?? "").join("").toUpperCase();
 };
 
-interface PropsCartao { nome: string; voce?: boolean; selo?: string | false | undefined; alerta?: boolean; acoes?: ReactNode; children?: ReactNode }
+interface PropsCartao { nome: string; voce?: boolean; selo?: string | false | undefined; alerta?: boolean; acoes?: ReactNode; leve?: boolean; children?: ReactNode }
 
-export const CartaoPessoa = ({ nome, voce, selo, alerta, acoes, children }: PropsCartao) => (
-  <li className="cartao">
+export const CartaoPessoa = ({ nome, voce, selo, alerta, acoes, leve, children }: PropsCartao) => (
+  <li className={`cartao ${leve ? "leve" : ""}`}>
     <span className="iniciais" aria-hidden="true">{iniciais(nome)}</span>
     <div className="dados">
       <div className="titulo"><h3>{nome}{voce && " (você)"}</h3>{selo && <span className={`etiqueta ${alerta ? "alerta" : ""}`}>{selo}</span>}</div>

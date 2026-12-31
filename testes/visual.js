@@ -119,12 +119,19 @@ const medir = (celular) => {
       if ((await p.locator(".quadro").count()) !== (width >= 1024 ? 1 : 0)) problemas.push(`${nome}: a tabela só entra a partir de 1024px`);
       await p.locator("a.remessa", { hasText: "Facção Linha Reta" }).first().click();
       await conferir("04-remessa", p.locator(".fio li").first());
+      await p.getByText("Algo está errado?").click();
+      await conferir("15-corrigir", p.getByRole("button", { name: "Corrigir preço por peça" }));
       await p.goto(`${ENDERECO}/?exemplo#acertos`);
       await titulo("Acertos").waitFor();
       await conferir("05-acertos", p.locator(".previsao .total"));
       await p.goto(`${ENDERECO}/?exemplo#cadastros`);
       await titulo("Cadastros").waitFor();
       await conferir("06-cadastros", p.getByRole("link", { name: "Facção Linha Reta" }));
+      await p.getByRole("link", { name: "Facção Linha Reta" }).click();
+      await conferir("13-faccao", p.getByRole("button", { name: "Editar facção" }));
+      await p.getByRole("button", { name: "Nova remessa" }).click();
+      await conferir("14-nova-remessa", p.getByRole("button", { name: "Outro lote" }));
+      await p.keyboard.press("Escape");
 
       const entrar = async (email) => {
         await trocarContexto();
@@ -141,7 +148,7 @@ const medir = (celular) => {
       await titulo("Pedidos").waitFor();
       await conferir("08-pedidos", p.getByRole("button", { name: `Excluir ${contas.confeccao}` }));
       await p.goto(`${ENDERECO}/#confeccoes`);
-      await conferir("09-confeccoes", p.getByRole("link", { name: contas.confeccao }));
+      await conferir("09-confeccoes", p.locator("a.remessa", { hasText: contas.confeccao }));
       await p.goto(`${ENDERECO}/#confeccao/${contas.empresa}`);
       await conferir("10-confeccao", p.getByRole("button", { name: "Excluir confecção" }));
       await p.goto(`${ENDERECO}/#pessoas`);

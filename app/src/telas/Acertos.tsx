@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as api from "../api";
-import { BotaoAcao, Carregando, Faixa, Icone, useDados, useSessao } from "../base";
-import { boas, dataCurta, diaMes, fimDaPrevisao, numero, pecas, previstoCentavos, reais } from "../formato";
+import { BotaoAcao, Carregando, Faixa, Icone, Zap, useDados, useSessao } from "../base";
+import { boas, celular, dataCurta, diaMes, fimDaPrevisao, numero, pecas, previstoCentavos, reais } from "../formato";
 import { DesfazerAcerto, GerarAcerto } from "../janelas";
 
 const Itens = ({ lista }: { lista: api.Remessa[] }) => (
@@ -62,7 +62,9 @@ export function Acertos() {
   };
   const fichas = (lista: api.Acerto[]) => (
     <ul className="lista fichas">
-      {lista.map((a) => (
+      {lista.map((a) => {
+        const contato = celular(a.faccao.contato);
+        return (
         <li key={a.id} className="bloco">
           <div className="linha"><h3>{a.faccao.nome}</h3><span className="valor total">{reais(a.total_centavos)}</span></div>
           {a.pago_em && <p className="selo">Pago em {dataCurta(a.pago_em)}</p>}
@@ -71,11 +73,13 @@ export function Acertos() {
             {dono && (a.pago_em
               ? <BotaoAcao acao={marcar(a, false)}>Desfazer pagamento</BotaoAcao>
               : <BotaoAcao className="principal" acao={marcar(a, true)}>Marcar como pago</BotaoAcao>)}
+            {contato && <Zap para={contato} nome={a.faccao.nome} texto={resumo(a.faccao.nome, a.total_centavos, a.itens)} />}
             <button type="button" onClick={() => void copiar(a)}>Copiar resumo</button>
             {dono && !a.pago_em && <button type="button" onClick={() => setDesfazendo(a)}>Desfazer acerto</button>}
           </div>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
   const faltaPagar = dados?.feitos.filter((a) => !a.pago_em) ?? [];

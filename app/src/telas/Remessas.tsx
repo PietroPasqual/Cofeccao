@@ -2,38 +2,41 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
 import { atender } from "../atalhos";
-import { BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, Quadro, Vivo, useDados, useSessao, useTitulo } from "../base";
+import { BotaoAcao, Carregando, Faixa, Icone, ListaRemessas, Quadro, Vivo, Zap, useDados, useSessao, useTitulo } from "../base";
 import { baixarCsv } from "../csv";
-import { diaMes, fimDaPrevisao, numero, pecas, reais } from "../formato";
-import { NovaFaccao, NovaRemessa, NovoLote } from "../janelas";
+import { celular, diaMes, fimDaPrevisao, numero, pecas, reais, recado } from "../formato";
+import { Encerrar, NovaFaccao, NovaRemessa, NovoLote, RegistrarRetorno } from "../janelas";
 
 const Passo = ({ texto, botao, abrir }: { texto: string; botao: string; abrir: () => void }) => (
   <div className="vazio"><p>{texto}</p><button type="button" className="principal" onClick={abrir}>{botao}</button></div>
 );
 
-function useProximo() {
+type Inicio = Parameters<typeof NovaRemessa>[0]["inicio"];
+
+export function useProximo(inicio?: Inicio) {
   const { membro } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.cadastros(membro.empresa_id), "cadastros");
   const [janela, setJanela] = useState<"faccao" | "lote" | "remessa" | null>(null);
   const fechar = () => setJanela(null);
   const temFaccao = !!dados?.faccoes.some((f) => f.ativa);
-  const pode = temFaccao && dados!.lotes.length > 0;
+  const pode = temFaccao && dados!.temLote;
   useEffect(() => {
     if (pode && atender("nova")) setJanela("remessa");
   }, [pode]);
   const passo = !dados ? <Carregando erro={erro} tentar={tentar} />
     : !temFaccao ? <Passo texto="Cadastre a facção que vai receber as peças." botao={dados.faccoes.length ? "Cadastrar facção" : "Cadastrar primeira facção"} abrir={() => setJanela("faccao")} />
-    : !pode ? <Passo texto={dados.temLote ? "Todos os lotes já foram enviados. Cadastre o próximo corte." : "Agora cadastre o lote que você cortou."} botao={dados.temLote ? "Cadastrar lote" : "Cadastrar primeiro lote"} abrir={() => setJanela("lote")} />
+    : !pode ? <Passo texto="Agora cadastre o lote que você cortou." botao="Cadastrar primeiro lote" abrir={() => setJanela("lote")} />
     : null;
   return {
     comecou: !!dados && (dados.temLote || dados.faccoes.length > 0),
     passo,
+    contatos: new Map(dados?.faccoes.map((f) => [f.id, celular(f.contato)])),
     botao: pode && <button type="button" className="principal nova" onClick={() => setJanela("remessa")}><Icone nome="mais" />Nova remessa</button>,
     janelas: dados && (
       <>
         {janela === "faccao" && <NovaFaccao fechar={fechar} />}
         {janela === "lote" && <NovoLote fechar={fechar} />}
-        {janela === "remessa" && <NovaRemessa fechar={fechar} faccoes={dados.faccoes} lotes={dados.lotes} />}
+        {janela === "remessa" && <NovaRemessa fechar={fechar} faccoes={dados.faccoes} lotes={dados.lotes} inicio={inicio} />}
       </>
     ),
   };
@@ -47,6 +50,8 @@ export function Inicio() {
   useTitulo("Início");
   const { membro } = useSessao();
   const proximo = useProximo();
+  const [recebendo, setRecebendo] = useState<api.Remessa | null>(null);
+  const fechar = () => setRecebendo(null);
   const ate = fimDaPrevisao();
   const p = useDados(() => api.banco.painel(membro.empresa_id, ate), `painel-${ate}`);
   const { dados, erro, tentar } = useDados(() => api.banco.remessas(membro.empresa_id, "abertas"), "abertas");
@@ -71,12 +76,22 @@ export function Inicio() {
         {proximo.comecou && (
           <section className="bloco">
             <div className="cabeca"><h2>Remessas abertas</h2>{proximo.botao}</div>
-            {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados.slice(0, URGENTES)} /> : <Vazio>Nenhuma remessa aberta. Crie uma quando enviar o próximo corte.</Vazio>}
+            {!dados ? <Carregando erro={erro} tentar={tentar} /> : dados.length ? <ListaRemessas lista={dados.slice(0, URGENTES)} acao={(r) => {
+              const contato = r.atrasada && r.pendentes > 0 && proximo.contatos.get(r.faccao_id);
+              const oQue = r.pendentes ? "Registrar retorno" : "Encerrar remessa";
+              return (
+                <div className="acoes">
+                  {contato && <Zap para={contato} nome={`${r.faccao}, sobre ${r.modelo}`} texto={recado(r)} />}
+                  <button type="button" aria-label={`${oQue} de ${r.faccao}, ${r.modelo}`} onClick={() => setRecebendo(r)}>{oQue}</button>
+                </div>
+              );
+            }} /> : <Vazio>Nenhuma remessa aberta. Crie uma quando enviar o próximo corte.</Vazio>}
             {dados && dados.length > URGENTES && <div className="linha"><p>Estas são as {URGENTES} mais urgentes.</p><a className="botao" href="#remessas">Ver todas as abertas</a></div>}
           </section>
         )}
       </div>
       {proximo.janelas}
+      {recebendo && (recebendo.pendentes ? <RegistrarRetorno fechar={fechar} r={recebendo} /> : <Encerrar fechar={fechar} r={recebendo} />)}
     </>
   );
 }

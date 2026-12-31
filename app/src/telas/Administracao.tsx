@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api";
-import { Carregando, Faixa, Icone, Voltar, useDados } from "../base";
-import { dataCurta, diasAte, numero, quando, reais, telefone, ultimoAcesso, whatsapp } from "../formato";
+import { Carregando, Faixa, Icone, Voltar, Zap, useDados } from "../base";
+import { dataCurta, diasAte, numero, quando, reais, telefone, ultimoAcesso } from "../formato";
 import { ApagarPedido, Cobranca, DesfazerPagamento, Entregar, ExcluirPessoa, LiberarAcesso, MudarVencimento, NovaSenhaDe, RecusarExclusao, RegistrarPagamento } from "../janelas";
 import type { Entrega } from "../janelas";
 import { CartaoPessoa, Filtros, Procurar, combina } from "../pessoas";
@@ -68,8 +68,6 @@ function useJanelas() {
   return { abrir, janelas };
 }
 
-const Zap = ({ para, nome, texto }: { para: string; nome: string; texto: string }) =>
-  <a className="botao" href={whatsapp(para, texto)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${nome}`}>WhatsApp</a>;
 const Vazio = ({ children }: { children: ReactNode }) => <div className="vazio"><p>{children}</p></div>;
 
 const situacaoDoPedido = (p: api.Pedido): [string, string] =>
@@ -83,6 +81,22 @@ function Pedidos() {
     return { entrar, pessoas };
   }, "pedidos");
   const { abrir, janelas } = useJanelas();
+  const novos = dados?.entrar.filter((p) => !p.vale_ate) ?? [];
+  const liberados = dados?.entrar.filter((p) => p.vale_ate) ?? [];
+  const cartao = (p: api.Pedido) => {
+    const [selo, texto] = situacaoDoPedido(p);
+    return (
+      <CartaoPessoa key={p.id} nome={p.confeccao} selo={selo} alerta={selo !== "Falta entrar"} acoes={<>
+        <button type="button" className={p.vale_ate ? undefined : "principal"} aria-label={`${p.vale_ate ? "Liberar de novo" : "Liberar acesso de"} ${p.confeccao}`} onClick={() => abrir({ tipo: "liberar", pedido: p })}>{p.vale_ate ? "Liberar de novo" : "Liberar acesso"}</button>
+        <Zap para={p.whatsapp} nome={p.confeccao} texto={p.vale_ate ? `Olá, ${p.nome}! Conseguiu entrar no LineM?` : `Olá, ${p.nome}! Vi seu pedido de acesso ao LineM.`} />
+        <button type="button" className="discreto" aria-label={`Apagar pedido de ${p.confeccao}`} onClick={() => abrir({ tipo: "apagar", pedido: p })}>Apagar</button>
+      </>}>
+        <p>{p.nome}, {telefone(p.whatsapp)}</p>
+        {p.email && <p className="suave">{p.email}</p>}
+        <p className="suave">{texto}</p>
+      </CartaoPessoa>
+    );
+  };
   const sair = dados?.pessoas.filter((p) => p.exclusao_em).sort((a, b) => a.exclusao_em!.localeCompare(b.exclusao_em!));
   return (
     <>
@@ -91,28 +105,14 @@ function Pedidos() {
         {!dados ? <Carregando erro={erro} tentar={tentar} /> : <>
           <section className="bloco">
             <h2>Querem entrar</h2>
-            {!dados.entrar.length ? <Vazio>Nenhum pedido de acesso esperando.</Vazio> : (
-              <ul className="lista">
-                {dados.entrar.map((p) => {
-                  const [selo, texto] = situacaoDoPedido(p);
-                  return (
-                    <CartaoPessoa key={p.id} nome={p.confeccao} selo={selo} alerta={selo === "Novo"} acoes={<>
-                      <button type="button" className={p.vale_ate ? undefined : "principal"} aria-label={`Liberar acesso de ${p.confeccao}`} onClick={() => abrir({ tipo: "liberar", pedido: p })}>Liberar acesso</button>
-                      <Zap para={p.whatsapp} nome={p.confeccao} texto={`Olá, ${p.nome}! Vi seu pedido de acesso ao LineM.`} />
-                      <button type="button" aria-label={`Apagar pedido de ${p.confeccao}`} onClick={() => abrir({ tipo: "apagar", pedido: p })}>Apagar</button>
-                    </>}>
-                      <p>{p.nome}, {telefone(p.whatsapp)}</p>
-                      {p.email && <p className="suave">{p.email}</p>}
-                      <p className="suave">{texto}</p>
-                    </CartaoPessoa>
-                  );
-                })}
-              </ul>
-            )}
+            {novos.length ? <ul className="lista">{novos.map(cartao)}</ul> : <Vazio>Nenhum pedido novo.</Vazio>}
           </section>
-          <section className="bloco">
+          {liberados.length > 0 && <section className="bloco">
+            <h2>Liberados que ainda não entraram</h2>
+            <ul className="lista">{liberados.map(cartao)}</ul>
+          </section>}
+          {sair!.length > 0 && <section className="bloco">
             <h2>Querem excluir</h2>
-            {!sair!.length ? <Vazio>Nenhum pedido de exclusão.</Vazio> : (
               <ul className="lista">
                 {sair!.map((p) => {
                   const nome = p.nome ?? p.email;
@@ -134,8 +134,7 @@ function Pedidos() {
                   );
                 })}
               </ul>
-            )}
-          </section>
+          </section>}
         </>}
       </div>
       {janelas}
@@ -157,6 +156,8 @@ function Confeccoes() {
   const mudar = (nova: Partial<typeof escolha>) => setEscolha((escolha = { ...escolha, ...nova }));
   const achadas = dados?.clientes.filter((c) => combina(busca, c.nome, c.dono, c.email, c.whatsapp)) ?? [];
   const lista = achadas.filter((c) => filtro === "todas" || situacaoDe(c) === filtro);
+  const cobraveis = new Set(lista.filter((c) => ["vencida", "vencendo"].includes(situacaoDe(c))));
+  const { abrir, janelas } = useJanelas();
   return (
     <>
       <Faixa titulo="Confecções" />
@@ -172,12 +173,16 @@ function Confeccoes() {
                 {lista.map((c) => {
                   const situacao = situacaoDe(c);
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className={cobraveis.size ? "comacao" : undefined}>
                       <a className="remessa" href={`#confeccao/${c.id}`}>
                         <span className="quem"><strong className="nome">{c.nome}</strong><span className="suave">{c.dono ?? c.email ?? "Sem dono"}, {quantasPessoas(dados.pessoas.filter((p) => p.empresa_id === c.id && p.ativo).length)}</span></span>
                         <span className={`prazo ${CORES[situacao]}`}>{NOMES[situacao]}</span>
                         <span className="andamento suave">{vencimento(c.acesso_ate)}</span>
                       </a>
+                      {cobraveis.has(c) && <div className="acoes">
+                        {c.whatsapp && <Zap para={c.whatsapp} nome={c.nome} texto={cobrar(c, dados.como)} />}
+                        <button type="button" aria-label={`Registrar pagamento de ${c.nome}`} onClick={() => abrir({ tipo: "pagamento", cliente: c, como: dados.como })}>Registrar pagamento</button>
+                      </div>}
                     </li>
                   );
                 })}
@@ -186,6 +191,7 @@ function Confeccoes() {
           </section>
         )}
       </div>
+      {janelas}
     </>
   );
 }
@@ -218,7 +224,7 @@ function Confeccao({ id }: { id: string }) {
             <ul className="lista">
               {pessoas.map((p) => <LinhaPessoa key={p.id} p={p} acoes={<>
                 {p.id === c.dono_id && <button type="button" aria-label={`Senha nova de ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "senha", cliente: c })}>Senha nova</button>}
-                {p.papel !== "dono" && <button type="button" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>}
+                {p.papel !== "dono" && <button type="button" className="discreto" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>}
               </>} />)}
             </ul>
           )}
@@ -254,7 +260,7 @@ function Confeccao({ id }: { id: string }) {
 function LinhaPessoa({ p, onde, acoes }: { p: api.Usuario; onde?: boolean; acoes?: ReactNode }) {
   const papel = p.papel === "dono" ? "Dono" : p.papel ? "Equipe" : "Sem confecção";
   return (
-    <CartaoPessoa nome={p.nome ?? p.email} selo={p.exclusao_em ? "Exclusão pedida" : p.papel && !p.ativo ? "Sem acesso" : papel} alerta={!!p.exclusao_em} acoes={acoes}>
+    <CartaoPessoa nome={p.nome ?? p.email} selo={p.exclusao_em ? "Exclusão pedida" : p.papel && !p.ativo ? "Sem acesso" : papel} alerta={!!p.exclusao_em} leve acoes={acoes}>
       {onde && p.confeccao && <p><a className="onde" href={`#confeccao/${p.empresa_id}`}>{p.confeccao}<Icone nome="seta" /></a></p>}
       {p.exclusao_em && <p>{papel}</p>}
       {p.nome && <p className="suave">{p.email}</p>}
@@ -286,7 +292,7 @@ function Pessoas() {
             </div>
             {!lista.length ? <Vazio>{busca ? `Nada com “${busca}” aqui.` : "Ninguém neste grupo."}</Vazio> : (
               <ul className="lista">
-                {lista.map((p) => <LinhaPessoa key={p.id} p={p} onde acoes={<button type="button" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: Math.max(0, daConfeccao(dados, p.empresa_id).length - 1) })}>Excluir</button>} />)}
+                {lista.map((p) => <LinhaPessoa key={p.id} p={p} onde acoes={p.papel !== "dono" && <button type="button" className="discreto" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>} />)}
               </ul>
             )}
           </section>

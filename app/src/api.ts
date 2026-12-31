@@ -24,7 +24,7 @@ export interface Remessa {
 }
 export interface Retorno { id: string; boas: number; defeito: number; estornado_em: string | null; criado_em: string }
 export interface Evento { id: number; tipo: string; dados: Record<string, unknown>; criado_em: string; autor: "usuario" | "sistema"; criado_por: string | null }
-export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string }; itens: Remessa[] }
+export interface Acerto { id: string; total_centavos: number; pago_em: string | null; faccao: { nome: string; contato: string | null }; itens: Remessa[] }
 export type Previsto = Pick<Remessa, "faccao_id" | "faccao" | "pendentes" | "preco_centavos" | "valor_centavos">;
 export interface Painel { atrasadas: number; pecas_na_rua: number; a_pagar_centavos: number; previsto_centavos: number }
 export interface Membro { empresa_id: string; papel: "dono" | "operador"; acesso_ate: string | null }
@@ -149,7 +149,7 @@ async function acertos(empresa: string) {
   const gerados = () =>
     supabase
       .from("acertos")
-      .select("id,total_centavos,pago_em,faccao:faccoes!acertos_empresa_id_faccao_id_fkey(nome),itens:remessas_resumo(*)")
+      .select("id,total_centavos,pago_em,faccao:faccoes!acertos_empresa_id_faccao_id_fkey(nome,contato),itens:remessas_resumo(*)")
       .eq("empresa_id", empresa)
       .order("criado_em", { ascending: false })
       .order("id");
@@ -197,10 +197,10 @@ export const usarConvite = (codigo: string) => rpc("usar_convite", { p_codigo: c
 export const linkDoConvite = (codigo: string) => `${location.origin}/#convite/${codigo}`;
 export const conviteDoLink = () => /^#convite\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 const criarFaccao = (empresa: string, nome: string, contato: string, chave: string) =>
-  rpc("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
+  rpc<string>("criar_faccao", { p_empresa_id: empresa, p_nome: nome, p_contato: contato, p_chave: chave });
 const mudarFaccao = (id: string, dados: Partial<Pick<Faccao, "nome" | "contato" | "ativa">>) => certo<void>(supabase.from("faccoes").update(dados).eq("id", id));
 const criarLote = (empresa: string, modelo: string, quantidade: number, chave: string) =>
-  rpc("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
+  rpc<string>("criar_lote", { p_empresa_id: empresa, p_modelo: modelo, p_quantidade: quantidade, p_chave: chave });
 const editarLote = (id: string, modelo: string, quantidade: number) => rpc("editar_lote", { p_lote_id: id, p_modelo: modelo, p_quantidade: quantidade });
 const criarRemessa = (d: { faccao: string; lote: string; quantidade: number; preco: number; prazo: string; chave: string }) =>
   rpc<string>("criar_remessa", {

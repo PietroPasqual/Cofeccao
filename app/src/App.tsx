@@ -195,14 +195,16 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
       dia = hoje();
       setVersao((n) => n + 1);
     }, 60_000);
+    const pedidos = adm ? setInterval(() => document.visibilityState === "visible" && recarregar(), 60_000) : 0;
     document.addEventListener("visibilitychange", trocarAba);
     addEventListener("online", recarregar);
     return () => {
       clearInterval(virada);
+      clearInterval(pedidos);
       document.removeEventListener("visibilitychange", trocarAba);
       removeEventListener("online", recarregar);
     };
-  }, []);
+  }, [adm]);
   useEffect(() => {
     if (primeira.current) {
       primeira.current = false;

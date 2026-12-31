@@ -54,6 +54,9 @@ async function conviteDeDono() {
     }
   };
   const campo = (nome) => p.getByLabel(nome, { exact: true });
+  const abrirCorrecoes = async () => {
+    if (!(await p.locator("details.painel").evaluate((d) => d.open))) await p.locator("details.painel summary").click();
+  };
   const ver = (texto) => p.getByText(texto).first().waitFor();
   const menu = (nome) => p.getByRole("navigation").getByRole("link", { name: nome }).click();
 
@@ -180,6 +183,7 @@ async function conviteDeDono() {
       await p.locator("dialog").getByRole("button", { name: "Desfazer retorno" }).click();
       assert.equal(await pendentesNoAviso("Retorno desfeito"), "15");
       await p.unroute("**/rest/v1/**", lenta);
+      await abrirCorrecoes();
       const parada = (rota) => (rota.request().method() === "GET" ? new Promise((r) => setTimeout(r, 4000)).then(() => rota.continue()).catch(() => {}) : rota.continue());
       await p.route("**/rest/v1/**", parada);
       await botao("Corrigir quantidade enviada").click();
@@ -212,6 +216,7 @@ async function conviteDeDono() {
       assert.match(await p.locator(".valor").innerText(), /R\$\s450,00/);
     });
     await passo("corrigir o preço depois de encerrar", async () => {
+      await abrirCorrecoes();
       const valor = (v) => p.waitForFunction((t) => document.querySelector(".valor").innerText.replace(/\s/g, "") === t, v);
       await botao("Corrigir preço por peça").click();
       await campo("Preço certo por peça").fill("3,00");
@@ -265,9 +270,9 @@ async function conviteDeDono() {
     await passo("sem internet, a tela avisa que os números podem estar antigos", async () => {
       await p.route("**/rest/v1/**", (rota) => rota.abort());
       await menu("Cadastros");
-      await ver("Sem conexão.");
-      await p.unroute("**/rest/v1/**");
       await filtro("Lotes").click();
+      await p.locator(".cadastros .bloco:not(.fora)").getByText("Sem conexão.").waitFor();
+      await p.unroute("**/rest/v1/**");
       await p.locator(".cadastros .bloco:not(.fora)").getByRole("button", { name: "Tentar de novo" }).click();
       await ver("500 peças no lote");
       await p.route("**/rest/v1/**", (rota) => rota.abort());
@@ -356,7 +361,8 @@ async function conviteDeDono() {
       await botao("Adicionar facção").click();
       await campo("Nome").fill("Facção do Beto");
       await botao("Salvar facção").click();
-      await botao("Editar Facção do Beto").click();
+      await p.getByRole("link", { name: "Facção do Beto" }).click();
+      await botao("Editar facção").click();
       assert.equal(await campo("Nome").inputValue(), "Facção do Beto");
       await campo("Nome").fill("facção da ana");
       await botao("Salvar facção").click();
@@ -366,12 +372,24 @@ async function conviteDeDono() {
       await campo("WhatsApp (opcional)").fill("44 90000-0000");
       await botao("Salvar facção").click();
       await p.getByRole("heading", { name: "Ateliê do Beto" }).waitFor();
-      await ver("44 90000-0000");
+      await ver("(44) 90000-0000");
+      assert.match(await p.getByRole("link", { name: "WhatsApp de Ateliê do Beto" }).getAttribute("href"), /^https:\/\/wa\.me\/5544900000000\?/);
+      await botao("Desativar").click();
+      await p.waitForTimeout(PAUSA);
+      await p.locator("dialog").getByRole("button", { name: "Desativar" }).click();
+      await ver("Desativada, não recebe remessa nova");
+      assert.equal(await p.getByRole("button", { name: "Nova remessa" }).count(), 0);
+      await menu("Cadastros");
+      await p.getByText("Desativadas (1)").click();
+      await p.getByRole("link", { name: "Ateliê do Beto" }).click();
+      await botao("Ativar").click();
+      await botao("Nova remessa").waitFor();
     });
     await passo("editar lote e recusar menos do que já saiu", async () => {
       await menu("Cadastros");
       await filtro("Lotes").click();
-      await botao("Editar Camiseta básica").click();
+      await p.getByRole("link", { name: "Camiseta básica" }).click();
+      await botao("Editar lote").click();
       await campo("Quantas peças foram cortadas").fill("199");
       await botao("Salvar lote").click();
       await p.locator(".erro", { hasText: "Já saíram 200 peças" }).waitFor();
@@ -403,6 +421,7 @@ async function conviteDeDono() {
       await p.locator("a.remessa").waitFor();
       assert.equal(await previsto(), "R$22,50");
       await p.locator("a.remessa").click();
+      await abrirCorrecoes();
       await ver("Para cancelar a remessa, desfaça antes");
       assert.equal(await botao("Cancelar remessa").count(), 0);
       await botao("Desfazer").click();

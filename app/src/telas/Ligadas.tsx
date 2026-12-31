@@ -1,8 +1,9 @@
 import { useState } from "react";
 import * as api from "../api";
-import { Barra, Carregando, Faixa, Quadro, Voltar, useDados, useSessao } from "../base";
-import { numero, pecas } from "../formato";
-import { EditarFaccao, EditarLote } from "../janelas";
+import { Barra, BotaoAcao, Carregando, Faixa, Quadro, Voltar, Zap, useDados, useSessao } from "../base";
+import { celular, numero, pecas, telefone } from "../formato";
+import { DesativarFaccao, EditarFaccao, EditarLote } from "../janelas";
+import { useProximo } from "./Remessas";
 
 function Resumo({ lista }: { lista: api.Remessa[] }) {
   const validas = lista.filter((r) => r.status !== "cancelada");
@@ -39,18 +40,32 @@ const NaoAchei = ({ titulo, para }: { titulo: string; para: string }) => (
 );
 
 export function TelaFaccao({ id }: { id: string }) {
-  const { membro } = useSessao();
+  const { membro, mudou } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.faccoes(membro.empresa_id), "faccoes");
-  const [editando, setEditando] = useState(false);
+  const proximo = useProximo({ faccaoId: id });
+  const [janela, setJanela] = useState<"editar" | "desativar" | null>(null);
+  const fechar = () => setJanela(null);
   const f = dados?.find((x) => x.id === id);
+  const contato = celular(f?.contato);
   if (dados && !f) return <NaoAchei titulo="Facção não encontrada" para="cadastros" />;
   return (
     <>
-      <Faixa titulo={f?.nome ?? "Facção"} antes={<Voltar para="cadastros" />} acao={f && <button type="button" onClick={() => setEditando(true)}>Editar facção</button>}>
-        <p>{f ? (f.ativa ? f.contato || "Sem contato" : "Desativada, não recebe remessa nova") : <>&nbsp;</>}</p>
+      <Faixa titulo={f?.nome ?? "Facção"} antes={<Voltar para="cadastros" />}>
+        <p>{f ? (f.ativa ? contato ? telefone(contato) : f.contato || "Sem contato" : "Desativada, não recebe remessa nova") : <>&nbsp;</>}</p>
+        {f && <div className="acoes">
+          {f.ativa && proximo.botao}
+          {contato && <Zap para={contato} nome={f.nome} texto={`Olá, ${f.nome}!`} />}
+          <button type="button" onClick={() => setJanela("editar")}>Editar facção</button>
+          {f.ativa ? <button type="button" className="discreto" onClick={() => setJanela("desativar")}>Desativar</button> : <BotaoAcao acao={async () => {
+            await api.banco.mudarFaccao(id, { ativa: true });
+            mudou("Facção ativada");
+          }}>Ativar</BotaoAcao>}
+        </div>}
       </Faixa>
       <div className="largura conteudo">{f ? <Ligadas dono="faccao_id" id={id} /> : <Carregando erro={erro} tentar={tentar} />}</div>
-      {editando && f && <EditarFaccao fechar={() => setEditando(false)} f={f} />}
+      {proximo.janelas}
+      {f && janela === "editar" && <EditarFaccao fechar={fechar} f={f} />}
+      {f && janela === "desativar" && <DesativarFaccao fechar={fechar} f={f} />}
     </>
   );
 }
@@ -58,15 +73,18 @@ export function TelaFaccao({ id }: { id: string }) {
 export function TelaLote({ id }: { id: string }) {
   const { membro } = useSessao();
   const { dados, erro, tentar } = useDados(() => api.banco.lotes(membro.empresa_id), "lotes");
+  const proximo = useProximo({ loteId: id });
   const [editando, setEditando] = useState(false);
   const l = dados?.find((x) => x.id === id);
   if (dados && !l) return <NaoAchei titulo="Lote não encontrado" para="cadastros/lotes" />;
   return (
     <>
-      <Faixa titulo={l?.modelo ?? "Lote"} antes={<Voltar para="cadastros/lotes" />} acao={l && <button type="button" onClick={() => setEditando(true)}>Editar lote</button>}>
+      <Faixa titulo={l?.modelo ?? "Lote"} antes={<Voltar para="cadastros/lotes" />}>
         <p>{l ? `${pecas(l.quantidade)} no lote, ${numero(l.saldo)} para enviar` : <>&nbsp;</>}</p>
+        {l && <div className="acoes">{l.saldo > 0 && proximo.botao}<button type="button" onClick={() => setEditando(true)}>Editar lote</button></div>}
       </Faixa>
       <div className="largura conteudo">{l ? <Ligadas dono="lote_id" id={id} /> : <Carregando erro={erro} tentar={tentar} />}</div>
+      {proximo.janelas}
       {editando && l && <EditarLote fechar={() => setEditando(false)} l={l} />}
     </>
   );
