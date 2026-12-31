@@ -101,7 +101,7 @@ O botão "Testar sem conta" abre o sistema em `/?exemplo` com dados inventados. 
 
 ### Mudar para a Cloudflare
 
-O projeto está pronto para o Cloudflare Pages, que não proíbe uso comercial no plano gratuito. O site da Vercel continua no ar até a troca.
+O site novo está em https://alinhavo-8z6.pages.dev, no Cloudflare Pages, que não proíbe uso comercial no plano gratuito. Cada envio para a `main` atualiza os dois. O da Vercel continua no ar até a troca.
 
 1. No [painel da Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), escolha Create application, depois Pages e Import an existing Git repository, e selecione este repositório
 2. Preencha:
