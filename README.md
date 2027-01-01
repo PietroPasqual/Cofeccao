@@ -2,7 +2,7 @@
 
 Controle de remessas e acerto com facções: quantas peças saíram, quantas voltaram e quanto pagar.
 
-> **Situação:** versão de teste no ar em https://alinhavo-confeccao.vercel.app, usada só pela confecção. A ideia ainda não foi validada com clientes. Use dados inventados.
+> **Situação:** versão de teste no ar em https://linem-a2a.pages.dev, usada só pela confecção. A ideia ainda não foi validada com clientes. Use dados inventados.
 
 ## Como funciona
 
@@ -120,10 +120,10 @@ O primeiro comando só é preciso uma vez. O GitHub roda os mesmos testes a cada
 
 | Parte | Onde fica |
 | --- | --- |
-| Site | Vercel, projeto `alinhavo-confeccao`. Cada envio para a `main` atualiza o site |
+| Site | Cloudflare Pages, projeto `linem`. Cada envio para a `main` atualiza o site |
 | Login e dados | Supabase, projeto `Confeccao-SP`, em São Paulo |
 
-O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Vercel, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
+O Supabase cuida só do login e dos dados. As telas, letras e imagens saem da Cloudflare, e o aplicativo reaproveita por 30 segundos o que acabou de ler.
 
 No projeto `Confeccao-SP`, em Authentication, precisam estar ligados o código por app (TOTP) e a exigência da senha atual na troca de senha. No computador, os dois já vêm ligados em `supabase/config.jsonc`.
 
@@ -131,9 +131,9 @@ Os cabeçalhos de segurança ficam em `app/vercel.json` e valem também nos test
 
 O botão "Testar sem conta" abre o sistema em `/?exemplo` com dados inventados. Ele usa as regras de `prototipo/regras.js`, roda só no aparelho da pessoa e não chama o Supabase.
 
-### Mudar para a Cloudflare
+### Site na Cloudflare
 
-O site novo está em https://linem-a2a.pages.dev, no Cloudflare Pages, que não proíbe uso comercial no plano gratuito. Cada envio para a `main` atualiza os dois. O da Vercel continua no ar até a troca.
+O Cloudflare Pages não proíbe uso comercial no plano gratuito. O projeto antigo na Vercel, `alinhavo-confeccao`, está pausado desde 01/01/2027 e pode ser religado no painel de lá. Para montar o site de novo em outra conta:
 
 1. No [painel da Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), escolha Create application, depois Pages e Import an existing Git repository, e selecione este repositório
 2. Preencha:
@@ -149,15 +149,13 @@ O site novo está em https://linem-a2a.pages.dev, no Cloudflare Pages, que não 
 | Variável `VITE_SUPABASE_URL` | `https://meqjwbkjxwarnxlogwgv.supabase.co` |
 | Variável `VITE_SUPABASE_CHAVE` | a chave que começa com `sb_publishable_`, em Project Settings, API Keys, no Supabase |
 
-3. No Supabase, em Authentication, URL Configuration, acrescente o endereço novo em Redirect URLs. Na hora da troca, coloque o mesmo endereço em Site URL e em `og:image`, no `app/index.html`
-4. Confira o endereço novo e só depois desligue o projeto da Vercel
+3. No Supabase, em Authentication, URL Configuration, coloque o endereço novo em Site URL e em Redirect URLs. Troque também o `og:image`, no `app/index.html`
 
 ## Falta para ter clientes
 
 - Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, em qualquer plano, e só entrega para quem é da organização no Supabase. Até lá, a confirmação fica desligada e quem esquece a senha pede outra ao dono ou à administração
 - Cópia de segurança diária e registro de erros
 - Ligar o captcha no login. Primeiro sobe o site com o captcha, depois liga no Supabase, senão ninguém entra
-- Mudar o site para a Cloudflare ou pagar a Vercel, que não permite uso comercial no plano gratuito
 - Passar o Supabase para o plano pago: o gratuito pausa sem uso e não tem backup para baixar
 - Tirar o `noindex` de `app/vercel.json`, para o site aparecer no Google
 
