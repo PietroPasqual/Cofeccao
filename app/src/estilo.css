@@ -69,6 +69,10 @@ main:focus { outline: none; }
 .marca { display: inline-flex; align-items: center; gap: 10px; min-height: var(--toque); font: 800 1.75rem/1 var(--fonte-marca); }
 .marca svg { width: 2.25rem; height: 2.25rem; stroke-width: 3; stroke-linecap: butt; }
 .marca .tecido { fill: var(--turquesa); stroke: none; }
+.perfil { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--toque); font-weight: 600; }
+.perfil svg { width: 1.5rem; height: 1.5rem; }
+.perfil:hover, .perfil[aria-current] { color: var(--principal); }
+.perfil[aria-current]::before { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--principal); }
 nav { display: flex; }
 nav a { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; min-height: 60px; padding-inline: 18px; }
 nav a:hover { background: var(--principal-suave); }
@@ -177,8 +181,8 @@ kbd { padding: 1px 7px; border: 1px solid var(--borda-campo); border-radius: var
 .onde svg { width: 1rem; height: 1rem; stroke-width: 2.5; }
 .ficha > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 14px 16px; }
 .ficha > div + div { border-top: 1px solid var(--linha); }
-.celulares li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 16px; overflow-wrap: anywhere; }
-.celulares button { flex: none; }
+.opcoes > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 16px; overflow-wrap: anywhere; }
+.opcoes :is(button, .botao) { flex: none; }
 .qr { display: block; width: 240px; height: 240px; padding: 8px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie); }
 .chave { display: block; overflow-wrap: anywhere; user-select: all; }
 .so-mouse { display: none; }
@@ -345,6 +349,7 @@ form > .erro { padding: 10px 12px; border-radius: var(--raio); background: var(-
   :root { --margem: max(24px, var(--lado)); }
   html { scroll-padding-top: 76px; }
   .topo { position: sticky; top: 0; }
+  .topo nav { margin-left: auto; }
   .faixa { padding-top: 32px; }
   .painel { padding: 20px 24px; }
   .numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

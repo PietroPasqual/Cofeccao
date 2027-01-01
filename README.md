@@ -30,7 +30,9 @@ Só entra quem tem acesso criado por dentro. Há três tipos de conta:
 
 Para adicionar alguém, dá para criar o e-mail e a senha na hora ou mandar um convite, em que a pessoa cria a própria senha. O convite vale 7 dias e serve uma vez. Quem não tem e-mail entra com o do dono junto do próprio nome, como `dono+joao@gmail.com`, cada um com a sua senha.
 
-Cada pessoa troca a própria senha no fim da tela. Se alguém esquecer, o dono cria uma senha nova para a equipe e a administração cria para o dono. Para trocar, é preciso digitar a senha atual. A conta da administração não abre por link de e-mail: quem esquecer a senha troca pelo banco.
+Em Perfil, no alto da tela, cada pessoa muda o próprio nome, troca a senha e sai dos outros aparelhos. O dono também corrige os nomes da equipe e da confecção, e a administração corrige o nome de qualquer pessoa. O e-mail não muda por ali.
+
+Para trocar a senha, é preciso digitar a atual. Se alguém esquecer, o dono cria uma senha nova para a equipe e a administração cria para o dono. A conta da administração não abre por link de e-mail: quem esquecer a senha troca pelo banco.
 
 ## Código da administração
 

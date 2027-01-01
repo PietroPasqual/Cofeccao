@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import * as api from "../api";
 import { Carregando, Faixa, Icone, Voltar, Zap, useDados } from "../base";
 import { dataCurta, diasAte, numero, quando, reais, telefone, ultimoAcesso } from "../formato";
-import { ApagarPedido, Cobranca, DesfazerPagamento, DesligarCelular, Entregar, ExcluirPessoa, LiberarAcesso, LigarCelular, MudarVencimento, NovaSenhaDe, RecusarExclusao, RegistrarPagamento } from "../janelas";
+import { ApagarPedido, Cobranca, DesfazerPagamento, DesligarCelular, Entregar, ExcluirPessoa, LiberarAcesso, LigarCelular, MudarNome, MudarVencimento, NovaSenhaDe, RecusarExclusao, RegistrarPagamento } from "../janelas";
 import type { Entrega } from "../janelas";
 import { CartaoPessoa, Filtros, Procurar, combina } from "../pessoas";
 
 type Aberta =
   | { tipo: "cadastrar" | "ligar" }
+  | { tipo: "nome"; pessoa: api.Usuario }
   | { tipo: "desligar"; celular: api.Celular }
   | { tipo: "liberar" | "apagar"; pedido: api.Pedido }
   | { tipo: "entregar"; entrega: Entrega }
@@ -56,6 +57,7 @@ function useJanelas() {
   const janelas = <>
     {j?.tipo === "cadastrar" && <LiberarAcesso fechar={fechar} pronto={entregar} pedido={null} />}
     {j?.tipo === "ligar" && <LigarCelular fechar={fechar} />}
+    {j?.tipo === "nome" && <MudarNome fechar={fechar} p={j.pessoa} />}
     {j?.tipo === "desligar" && <DesligarCelular fechar={fechar} celular={j.celular} />}
     {j?.tipo === "liberar" && <LiberarAcesso fechar={fechar} pronto={entregar} pedido={j.pedido} />}
     {j?.tipo === "apagar" && <ApagarPedido fechar={fechar} p={j.pedido} />}
@@ -226,6 +228,7 @@ function Confeccao({ id }: { id: string }) {
           {!pessoas.length ? <Vazio>Ninguém com acesso.</Vazio> : (
             <ul className="lista">
               {pessoas.map((p) => <LinhaPessoa key={p.id} p={p} acoes={<>
+                <BotaoNome p={p} abrir={abrir} />
                 {p.id === c.dono_id && <button type="button" aria-label={`Senha nova de ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "senha", cliente: c })}>Senha nova</button>}
                 {p.papel !== "dono" && <button type="button" className="discreto" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>}
               </>} />)}
@@ -260,6 +263,8 @@ function Confeccao({ id }: { id: string }) {
   );
 }
 
+const BotaoNome = ({ p, abrir }: { p: api.Usuario; abrir: (j: Aberta) => void }) => <button type="button" aria-label={`Mudar nome de ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "nome", pessoa: p })}>Mudar nome</button>;
+
 function LinhaPessoa({ p, onde, acoes }: { p: api.Usuario; onde?: boolean; acoes?: ReactNode }) {
   const papel = p.papel === "dono" ? "Dono" : p.papel ? "Equipe" : "Sem confecção";
   return (
@@ -289,13 +294,17 @@ function Pessoas() {
       <div className="largura conteudo">
         {!dados ? <Carregando erro={erro} tentar={tentar} /> : !dados.length ? <Vazio>Ninguém tem conta ainda.</Vazio> : (
           <section className="bloco">
+            <h2 className="oculto">Todas as pessoas</h2>
             <div className="ferramentas">
               <Filtros atual={grupo} mudar={setGrupo} opcoes={GRUPOS.map(([g, nome]) => [g, nome, achadas.filter((p) => g === "todas" || grupoDe(p) === g).length])} />
               <Procurar rotulo="Buscar pessoa ou confecção" valor={busca} mudar={setBusca} />
             </div>
             {!lista.length ? <Vazio>{busca ? `Nada com “${busca}” aqui.` : "Ninguém neste grupo."}</Vazio> : (
               <ul className="lista">
-                {lista.map((p) => <LinhaPessoa key={p.id} p={p} onde acoes={p.papel !== "dono" && <button type="button" className="discreto" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>} />)}
+                {lista.map((p) => <LinhaPessoa key={p.id} p={p} onde acoes={<>
+                  {p.papel && <BotaoNome p={p} abrir={abrir} />}
+                  {p.papel !== "dono" && <button type="button" className="discreto" aria-label={`Excluir ${p.nome ?? p.email}`} onClick={() => abrir({ tipo: "excluir", pessoa: p, equipe: 0 })}>Excluir</button>}
+                </>} />)}
               </ul>
             )}
           </section>
@@ -312,7 +321,7 @@ function Celulares({ abrir }: { abrir: (j: Aberta) => void }) {
     <section className="bloco">
       <div className="cabeca"><h2>Código no celular</h2><button type="button" onClick={() => abrir({ tipo: "ligar" })}>Ligar outro celular</button></div>
       {!celulares ? <Carregando erro={erro} tentar={tentar} /> : (
-        <ul className="lista celulares">
+        <ul className="lista opcoes">
           {celulares.map((c) => (
             <li key={c.id}>
               <span><strong>{c.nome}</strong><br /><span className="suave">Ligado em {quando(c.criado_em)}</span></span>

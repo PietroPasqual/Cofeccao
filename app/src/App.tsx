@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { ErroServidor, SEM_CONEXAO } from "./erros";
 import { dataCurta, diasAte, hoje } from "./formato";
-import { ComoPagar, TrocarSenha } from "./janelas";
+import { ComoPagar } from "./janelas";
 import { useAtalhos } from "./atalhos";
 import { Carregando, FRESCO, Icone, Marca, Protecao, Sessao } from "./base";
 import type { Lembranca } from "./base";
@@ -15,6 +15,7 @@ import { Codigo } from "./telas/Codigo";
 import { CriarEmpresa, Entrar, NovaSenha, SemAcesso } from "./telas/Entrar";
 import { Equipe } from "./telas/Equipe";
 import { TelaFaccao, TelaLote } from "./telas/Ligadas";
+import { Perfil } from "./telas/Perfil";
 import { Inicio, Remessas } from "./telas/Remessas";
 
 const MENU = [["inicio", "Início"], ["remessas", "Remessas"], ["acertos", "Acertos"], ["cadastros", "Cadastros"]] as const;
@@ -138,11 +139,10 @@ const ESPERA_AVISO = 2500;
 function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario: string; membro: api.Membro; novos?: number | null; conferir?: () => void; exemplo?: boolean }) {
   const { rota: endereco, alturaDe } = useRota();
   const adm = novos !== null;
-  const rota = adm && !/^(confeccao\/|(confeccoes|pessoas|ajustes)$)/.test(endereco) ? "pedidos" : endereco;
+  const rota = adm && !/^(confeccao\/|(confeccoes|pessoas|ajustes|perfil)$)/.test(endereco) ? "pedidos" : endereco;
   const faltam = membro.acesso_ate ? diasAte(membro.acesso_ate) : Infinity;
   const vencido = faltam < 0;
   const [pagando, setPagando] = useState(false);
-  const [trocando, setTrocando] = useState(false);
   const comoPagar = useCallback(() => setPagando(true), []);
   const rotaAntes = useRef(rota);
   const [versao, setVersao] = useState(0);
@@ -235,7 +235,8 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
   const [tipo, chave = ""] = rota.split("/");
   const cadastro = /^(faccao|lote)\//.test(rota);
   const equipe = rota === "equipe" && !exemplo && membro.papel === "dono";
-  const atual = adm ? (tipo === "confeccao" ? "confeccoes" : rota) : id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
+  const perfil = rota === "perfil" && !exemplo;
+  const atual = perfil ? "perfil" : adm ? (tipo === "confeccao" ? "confeccoes" : rota) : id ? "remessas" : cadastro || equipe ? "cadastros" : (MENU.find(([r]) => r === tipo)?.[0] ?? "inicio");
   return (
     <Sessao value={{ usuario, membro, versao, vencido, comoPagar, ...sessao }}>
       {exemplo && <div className="tarja"><p className="largura"><span>Exemplo: nada fica salvo.</span> <a className="botao" href="/?pedir">Pedir acesso</a></p></div>}
@@ -243,6 +244,7 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
         <div className="largura">
           <a className="marca" href={adm ? "#pedidos" : "#inicio"}><Marca />LineM{adm && <span className="area">Administração</span>}</a>
           <nav aria-label="Principal">{(adm ? MENU_ADM : MENU).map(([r, nome]) => <a key={r} href={`#${r}`} aria-current={r === atual ? "page" : undefined}><Icone nome={r} />{nome}{r === "pedidos" && !!novos && <span className="novos">{novos}</span>}</a>)}</nav>
+          {!exemplo && <a className="perfil" href="#perfil" aria-current={perfil ? "page" : undefined}><Icone nome="perfil" />Perfil</a>}
         </div>
       </header>
       <main ref={principal} tabIndex={-1}>
@@ -264,19 +266,13 @@ function Painel({ usuario, membro, novos = null, conferir, exemplo }: { usuario:
           </div>
         )}
         <Protecao rota={rota}>
-          {adm ? <Administracao rota={rota} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
+          {perfil ? <Perfil adm={adm} /> : adm ? <Administracao rota={rota} /> : id ? <Detalhe key={id} id={id} /> : cadastro ? (tipo === "faccao" ? <TelaFaccao key={chave} id={chave} /> : <TelaLote key={chave} id={chave} />) : equipe ? <Equipe /> : atual === "remessas" ? <Remessas /> : atual === "acertos" ? <Acertos /> : atual === "cadastros" ? <Cadastros /> : <Inicio />}
         </Protecao>
       </main>
       <footer className="rodape largura">
-        <div className="acoes">
-          {exemplo ? <a className="botao" href="/">Sair do teste</a> : <>
-            <button type="button" className="discreto" onClick={() => setTrocando(true)}>Trocar senha</button>
-            <button type="button" className="discreto" onClick={() => void api.sair()}>Sair da conta</button>
-          </>}
-        </div>
+        {exemplo && <div className="acoes"><a className="botao" href="/">Sair do teste</a></div>}
         {!adm && <p className="teclas">{atalhos.ligados ? <>Atalhos: <kbd>N</kbd> cria remessa, <kbd>/</kbd> busca.</> : "Atalhos do teclado desligados."} <button type="button" onClick={atalhos.trocar}>{atalhos.ligados ? "Desligar" : "Ligar"} atalhos</button></p>}
       </footer>
-      {trocando && <TrocarSenha fechar={() => setTrocando(false)} />}
       {pagando && <ComoPagar fechar={() => setPagando(false)} />}
       <div className="aviso" role="status" aria-live="polite">{aviso}</div>
     </Sessao>

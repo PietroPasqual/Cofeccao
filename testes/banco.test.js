@@ -873,3 +873,62 @@ test("conta com histórico pode ser apagada, e o histórico fica sem autor", asy
   assert.equal(e.criado_por, null);
   assert.equal((await resumo(id)).boas, 7);
 });
+
+const mudarNome = (token, p_user_id, p_nome) => rpc(token, "mudar_nome", { p_user_id, p_nome });
+
+test("cada um muda o próprio nome, o dono muda o da equipe e a administração muda o de todos", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  const nomes = async () => [(await pessoaNa(c.id)).nome, (await pessoaNa(maria.id)).nome];
+  await certo(mudarNome(maria.token, maria.id, "  Maria Silva "));
+  assert.deepEqual(await nomes(), ["Ana", "Maria Silva"]);
+  await certo(mudarNome(c.token, maria.id, "Maria Souza"));
+  await certo(mudarNome(c.token, c.id, "Ana Paula"));
+  assert.deepEqual(await nomes(), ["Ana Paula", "Maria Souza"]);
+  await certo(mudarNome(adm.token, maria.id, "Maria"));
+  await certo(mudarNome(adm.token, maria.id, "Maria"));
+  assert.deepEqual(await nomes(), ["Ana Paula", "Maria"]);
+  const historico = await ler(c.token, "eventos?tipo=eq.nome_mudado&select=dados&order=id");
+  assert.deepEqual(historico.map((e) => [e.dados.antes, e.dados.nome]), [["Maria", "Maria Silva"], ["Maria Silva", "Maria Souza"], ["Ana", "Ana Paula"], ["Maria Souza", "Maria"]]);
+});
+
+test("ninguém muda o nome de quem não é da sua confecção", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  const joao = await daEquipe(c, "João");
+  for (const [token, id] of [[maria.token, c.id], [maria.token, joao.id], [a.token, maria.id], [a.token, c.id], [c.token, adm.id], [maria.token, adm.id]]) await recusa(mudarNome(token, id, "Outro"), /não encontrada/);
+  await recusa(mudarNome(null, maria.id, "Outro"), /permission denied/);
+  await certo(rpc(c.token, "mudar_acesso", { p_empresa_id: c.empresa.id, p_user_id: maria.id, p_ativo: false }));
+  await recusa(mudarNome(maria.token, maria.id, "Outro"), /não encontrada/);
+  assert.equal((await recusa(mudarNome(c.token, maria.id, " . "), /Digite o nome/)).hint, "nome");
+  assert.equal((await recusa(mudarNome(c.token, maria.id, "x".repeat(81)), /80 letras/)).hint, "nome");
+  await recusa(pedir(c.token, "PATCH", `/rest/v1/membros?user_id=eq.${maria.id}`, { nome: "Direto" }), /permission denied/);
+  assert.equal((await pessoaNa(maria.id)).nome, "Maria");
+});
+
+test("só o dono muda o nome da confecção, mesmo vencida", async () => {
+  const c = await clienteNovo();
+  const maria = await daEquipe(c);
+  const mudar = (token, p_nome) => rpc(token, "mudar_confeccao", { p_empresa_id: c.empresa.id, p_nome });
+  for (const token of [maria.token, a.token, adm.token]) await recusa(mudar(token, "Outra"), /Só o dono/);
+  await recusa(mudar(null, "Outra"), /permission denied/);
+  assert.equal((await recusa(mudar(c.token, "--"), /nome da confecção/)).hint, "nome");
+  await vencer(c.empresa.id);
+  await certo(mudar(c.token, " Ateliê Novo "));
+  assert.deepEqual((await ler(maria.token, "empresas?select=nome")), [{ nome: "Ateliê Novo" }]);
+});
+
+test("só a administração com o código vê e muda quem administra", async () => {
+  const c = await clienteNovo();
+  for (const token of [c.token, a.token]) await recusa(rpc(token, "quem_administra"), /Só a administração/);
+  await recusa(rpc(null, "quem_administra"), /permission denied/);
+  const nova = await conta("nova", await conviteDeDono());
+  await certo(rpc("servico", "tornar_administrador", { p_user_id: nova.id }));
+  await recusa(rpc(nova.token, "quem_administra"), /Só a administração/);
+  await recusa(mudarNome(nova.token, nova.id, "Pedro"), /não encontrada/);
+  const ver = async (id) => (await certo(rpc(adm.token, "quem_administra"))).find((p) => p.id === id);
+  assert.equal((await ver(nova.id)).celulares, 0);
+  assert.equal((await ver(adm.id)).celulares, 1);
+  await certo(mudarNome(adm.token, nova.id, "Pedro"));
+  assert.equal((await ver(nova.id)).nome, "Pedro");
+});

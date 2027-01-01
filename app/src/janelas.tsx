@@ -414,7 +414,7 @@ export function Entregar({ fechar, para, nome, whatsapp: numero, codigo, email, 
   const teste = para === "cliente" ? " São 14 dias grátis, com tudo funcionando." : "";
   const texto = link
     ? `Olá, ${nome}! Este é o seu convite para o LineM.${teste} Abra o link e crie sua senha: ${link}`
-    : `Olá, ${nome}! Este é o seu acesso ao LineM.\n\nEntre em: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, toque em Trocar senha, no fim da tela.`;
+    : `Olá, ${nome}! Este é o seu acesso ao LineM.\n\nEntre em: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, toque em Perfil e troque a senha.`;
   return (
     <Janela livre titulo={`${link ? "Convite" : "Acesso"} de ${nome}`} botao={numero ? "Mandar no WhatsApp" : "Copiar mensagem"} outro={numero ? "Copiar mensagem" : undefined} fechar={fechar} enviar={async (_, __, copiar) => {
       if (numero && !copiar) {
@@ -536,6 +536,51 @@ export function TrocarSenha({ fechar }: Fechar) {
     }}>
       <Campo nome="atual" rotulo="Senha atual" type="password" autoComplete="current-password" maxLength={72} />
       <Campo nome="senha" rotulo="Senha nova" type="password" autoComplete="new-password" maxLength={72} ajuda="Pelo menos 8 caracteres. Os outros aparelhos saem da conta." />
+    </Janela>
+  );
+}
+
+export type ComNome = Pick<api.Integrante, "id" | "nome">;
+
+export function MudarNome({ fechar, p }: Fechar & { p: ComNome }) {
+  const { usuario } = useSessao();
+  const fim = useFim(fechar);
+  const voce = p.id === usuario;
+  return (
+    <Janela livre titulo={voce ? "Mudar seu nome" : "Mudar nome"} botao="Salvar nome" fechar={fechar} enviar={async (d) => {
+      if (!/[\p{L}\p{N}]/u.test(d("nome"))) throw new ErroCampo(voce ? "Digite seu nome." : "Digite o nome da pessoa.", "nome");
+      await api.mudarNome(p.id, d("nome"));
+      fim("Nome salvo");
+    }}>
+      <Campo nome="nome" rotulo="Nome" maxLength={80} defaultValue={p.nome ?? ""} ajuda="O e-mail para entrar continua o mesmo." />
+    </Janela>
+  );
+}
+
+export function MudarConfeccao({ fechar, nome }: Fechar & { nome: string }) {
+  const { membro } = useSessao();
+  const fim = useFim(fechar);
+  return (
+    <Janela livre titulo="Mudar nome da confecção" botao="Salvar nome" fechar={fechar} enviar={async (d) => {
+      if (!/[\p{L}\p{N}]/u.test(d("nome"))) throw new ErroCampo("Digite o nome da confecção.", "nome");
+      await api.mudarConfeccao(membro.empresa_id, d("nome"));
+      fim("Nome salvo");
+    }}>
+      <Campo nome="nome" rotulo="Nome da confecção" maxLength={80} defaultValue={nome} />
+    </Janela>
+  );
+}
+
+export function SairDosOutros({ fechar }: Fechar) {
+  const { avisar } = useSessao();
+  return (
+    <Janela livre titulo="Sair dos outros aparelhos" botao="Sair dos outros" fechar={fechar} enviar={async () => {
+      await api.sairDosOutros();
+      fechar();
+      avisar("Pronto. Só este aparelho continua na conta.");
+    }}>
+      <p>Use se você perdeu um aparelho ou entrou em um que não é seu. Este aqui continua na conta.</p>
+      <p>Um aparelho que já está aberto pode levar até 1 hora para sair. Se alguém sabe sua senha, troque a senha também.</p>
     </Janela>
   );
 }

@@ -55,6 +55,7 @@ async function conviteDeDono() {
   };
   const campo = (nome) => p.getByLabel(nome, { exact: true });
   const abrirCorrecoes = async () => {
+    await p.waitForTimeout(PAUSA);
     if (!(await p.locator("details.painel").evaluate((d) => d.open))) await p.locator("details.painel summary").click();
   };
   const ver = (texto) => p.getByText(texto).first().waitFor();
@@ -526,6 +527,7 @@ async function conviteDeDono() {
       };
       await entrar("senha-do-joao");
       await q.getByText("Nenhuma remessa aberta.").waitFor();
+      await q.getByRole("link", { name: "Perfil" }).click();
       await q.getByRole("button", { name: "Trocar senha" }).click();
       await q.getByLabel("Senha nova", { exact: true }).fill("senha-que-escolhi");
       await q.waitForTimeout(PAUSA);
@@ -551,7 +553,54 @@ async function conviteDeDono() {
       await deFora.close();
       await menu("Início");
     });
+    await passo("no Perfil, o dono corrige o próprio nome, o da equipe e o da confecção", async () => {
+      await p.getByRole("link", { name: "Perfil" }).click();
+      const mudar = async (qual, rotulo, valor) => {
+        await p.waitForTimeout(PAUSA);
+        await botao(qual).click();
+        await campo(rotulo).fill(" . ");
+        await p.waitForTimeout(PAUSA);
+        await botao("Salvar nome").click();
+        await ver(/^Digite (seu nome|o nome da)/);
+        await campo(rotulo).fill(valor);
+        await p.waitForTimeout(PAUSA);
+        await botao("Salvar nome").click();
+        await p.getByRole("dialog").waitFor({ state: "detached" });
+        await p.getByText(valor, { exact: true }).first().waitFor();
+      };
+      await mudar("Mudar seu nome", "Nome", "Ana Corrigida");
+      await mudar("Mudar nome de João da Silva", "Nome", "João Pereira");
+      await mudar("Mudar nome da confecção", "Nome da confecção", "Ateliê Corrigido");
+      await p.reload();
+      for (const texto of ["Ana Corrigida", "João Pereira", "Ateliê Corrigido"]) await ver(texto);
+      await p.getByRole("link", { name: "Cuidar da equipe" }).click();
+      await p.getByRole("heading", { name: "João Pereira" }).waitFor();
+      await p.getByRole("link", { name: "Perfil" }).click();
+    });
+    await passo("sair dos outros aparelhos mantém só este na conta", async () => {
+      const outro = await navegador.newContext({ viewport: { width: 360, height: 740 }, locale: "pt-BR" });
+      const q = await outro.newPage();
+      q.setDefaultTimeout(5000);
+      await q.goto(ENDERECO);
+      await q.getByLabel("E-mail", { exact: true }).fill(email);
+      await q.getByLabel("Senha", { exact: true }).fill(senha);
+      await q.getByRole("button", { name: "Entrar", exact: true }).click();
+      await q.getByRole("link", { name: "Perfil" }).waitFor();
+      await botao("Sair dos outros").click();
+      await p.waitForTimeout(PAUSA);
+      await p.getByRole("dialog").getByRole("button", { name: "Sair dos outros" }).click();
+      await ver("Só este aparelho continua na conta.");
+      const renovar = (pagina) => pagina.evaluate(async ([url, chave]) => {
+        const { refresh_token } = JSON.parse(localStorage.getItem("remessa-sessao"));
+        return (await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: chave, "content-type": "application/json" }, body: JSON.stringify({ refresh_token }) })).status;
+      }, [process.env.API_URL, process.env.PUBLISHABLE_KEY]);
+      assert.equal(await renovar(q), 400);
+      await outro.close();
+      await p.reload();
+      await ver("Ana Corrigida");
+    });
     await passo("sair, errar a senha e entrar de novo", async () => {
+      await p.getByRole("link", { name: "Perfil" }).click();
       await botao("Sair da conta").click();
       await campo("E-mail").fill(email);
       await campo("Senha").fill("senha-errada");
@@ -562,6 +611,7 @@ async function conviteDeDono() {
       await ver("Nenhuma remessa aberta.");
     });
     await passo("esqueci a senha: o link do e-mail leva a criar uma nova", async () => {
+      await p.getByRole("link", { name: "Perfil" }).click();
       await botao("Sair da conta").click();
       await campo("E-mail").fill(email);
       await botao("Esqueci a senha").click();
@@ -579,6 +629,7 @@ async function conviteDeDono() {
       await campo("Senha nova").fill("outra-senha-boa");
       await botao("Salvar senha").click();
       await ver("Nenhuma remessa aberta.");
+      await p.getByRole("link", { name: "Perfil" }).click();
       await botao("Sair da conta").click();
       await p.goto(link);
       await ver("Este link venceu");

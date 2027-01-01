@@ -2,11 +2,11 @@ import { useState } from "react";
 import * as api from "../api";
 import { BotaoAcao, Carregando, Faixa, Voltar, useDados, useSessao } from "../base";
 import { numero, quando, ultimoAcesso } from "../formato";
-import { AdicionarPessoa, CancelarConvite, Entregar, NovaSenhaDe, PedirExclusao, TirarAcesso } from "../janelas";
+import { AdicionarPessoa, CancelarConvite, Entregar, MudarNome, NovaSenhaDe, PedirExclusao, TirarAcesso } from "../janelas";
 import type { Entrega } from "../janelas";
 import { CartaoPessoa } from "../pessoas";
 
-type Aberta = { tipo: "adicionar" } | { tipo: "entregar"; entrega: Entrega } | { tipo: "senha"; pessoa: api.Pessoa; nome: string } | { tipo: "cancelar"; convite: api.Convite } | { tipo: "tirar" | "excluir"; pessoa: api.Pessoa } | null;
+type Aberta = { tipo: "adicionar" } | { tipo: "entregar"; entrega: Entrega } | { tipo: "senha"; pessoa: api.Pessoa; nome: string } | { tipo: "cancelar"; convite: api.Convite } | { tipo: "nome" | "tirar" | "excluir"; pessoa: api.Pessoa } | null;
 
 export function Equipe() {
   const { membro, usuario, mudou } = useSessao();
@@ -39,6 +39,7 @@ export function Equipe() {
     }
     return (
       <CartaoPessoa key={p.id} nome={nome} voce={voce} selo={!!p.exclusao_em && "Exclusão pedida"} alerta acoes={<>
+        <button type="button" aria-label={`Mudar nome de ${nome}`} onClick={() => setJanela({ tipo: "nome", pessoa: p })}>Mudar nome</button>
         {p.papel !== "dono" && (p.ativo ? <>
           <button type="button" aria-label={`Senha nova de ${nome}`} onClick={() => setJanela({ tipo: "senha", pessoa: p, nome })}>Senha nova</button>
           <button type="button" aria-label={`Tirar acesso de ${nome}`} onClick={() => setJanela({ tipo: "tirar", pessoa: p })}>Tirar acesso</button>
@@ -76,6 +77,7 @@ export function Equipe() {
       </div>
       {janela?.tipo === "adicionar" && <AdicionarPessoa fechar={fechar} pronto={entregar} emailDoDono={dados?.find((p) => p.id === usuario)?.email ?? ""} />}
       {janela?.tipo === "entregar" && <Entregar fechar={fechar} {...janela.entrega} />}
+      {janela?.tipo === "nome" && <MudarNome fechar={fechar} p={{ id: janela.pessoa.id!, nome: janela.pessoa.nome }} />}
       {janela?.tipo === "senha" && <NovaSenhaDe fechar={fechar} pronto={entregar} para="equipe" id={janela.pessoa.id!} nome={janela.nome} email={janela.pessoa.email!} />}
       {janela?.tipo === "cancelar" && <CancelarConvite fechar={fechar} {...janela.convite} />}
       {janela?.tipo === "tirar" && <TirarAcesso fechar={fechar} p={janela.pessoa} />}

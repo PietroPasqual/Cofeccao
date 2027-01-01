@@ -179,6 +179,23 @@ export const recusarExclusao = (pessoa: string) => rpc("recusar_exclusao", { p_u
 export const excluirPessoa = (pessoa: string, confirmacao: string) => rpc("excluir_pessoa", { p_user_id: pessoa, p_confirmacao: confirmacao });
 export const pessoas = () => rpc<Usuario[]>("pessoas", {});
 export const pagamentosDe = (empresa: string) => rpc<Pagamento[]>("pagamentos_de", { p_empresa_id: empresa });
+export const mudarNome = (pessoa: string, nome: string) => rpc("mudar_nome", { p_user_id: pessoa, p_nome: nome });
+export const mudarConfeccao = (empresa: string, nome: string) => rpc("mudar_confeccao", { p_empresa_id: empresa, p_nome: nome });
+export interface Integrante { id: string; nome: string | null; email: string; ativo: boolean; ultimo_acesso: string | null; celulares?: number }
+export interface Perfil { nome: string | null; email: string; confeccao: string | null; pessoas: Integrante[] }
+const meuEmail = async () => (await supabase.auth.getSession()).data.session?.user.email ?? "";
+export async function perfil(usuario: string, { empresa_id, papel }: Membro): Promise<Perfil> {
+  const [eu, email, todos] = await Promise.all([
+    certo<{ nome: string | null; empresas: { nome: string } }>(supabase.from("membros").select("nome,empresas(nome)").eq("empresa_id", empresa_id).eq("user_id", usuario).single()),
+    meuEmail(),
+    papel === "dono" ? equipe(empresa_id) : [],
+  ]);
+  return { nome: eu.nome, email, confeccao: eu.empresas.nome, pessoas: todos.flatMap(({ id, nome, email: login, ativo, ultimo_acesso }) => (id && id !== usuario ? [{ id, nome, email: login ?? "", ativo, ultimo_acesso }] : [])) };
+}
+export async function perfilDaAdministracao(usuario: string): Promise<Perfil> {
+  const [todos, email] = await Promise.all([rpc<Omit<Integrante, "ativo">[]>("quem_administra", {}), meuEmail()]);
+  return { nome: todos.find((p) => p.id === usuario)?.nome ?? null, email, confeccao: null, pessoas: todos.filter((p) => p.id !== usuario).map((p) => ({ ...p, ativo: true })) };
+}
 export const novaSenha = (id: string, senha: string) => rpc("nova_senha", { p_user_id: id, p_senha: senha });
 export const whatsappDeContato = () => rpc<string | null>("whatsapp_de_contato", {});
 export const comoPagar = () => rpc<ComoPagar>("como_pagar", {});
@@ -283,6 +300,10 @@ export const abrirConta = async (email: string, password: string, convite: strin
 export async function sair() {
   await supabase.auth.signOut({ scope: "local" });
   location.hash = "";
+}
+export async function sairDosOutros() {
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) throw erroLogin(error);
 }
 export async function enviarLink(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });

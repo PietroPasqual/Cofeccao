@@ -63,7 +63,7 @@ async function prepararContas() {
   await convidar("Wellisom");
   await rpc("registrar_pagamento", { p_empresa_id: empresa_id, p_valor_centavos: 9900, p_meses: 1, p_chave: randomUUID() }, adm.token);
   for (const p_user_id of [maria.id, dono.id]) await rpc("pedir_exclusao", { p_empresa_id: empresa_id, p_user_id }, dono.token);
-  return { adms, dono, empresa: empresa_id, confeccao };
+  return { adms, dono, maria, empresa: empresa_id, confeccao };
 }
 
 const medir = (celular) => {
@@ -156,6 +156,12 @@ const medir = (celular) => {
       await conferir("16-comeco", titulo("Nenhuma peça com as facções"));
       await p.goto(`${ENDERECO}/#equipe`);
       await conferir("07-equipe", p.getByRole("heading", { name: "Wellisom" }));
+      await p.goto(`${ENDERECO}/#perfil`);
+      await conferir("20-perfil", p.getByRole("button", { name: "Mudar nome de João" }));
+      await entrar(contas.maria.email);
+      await titulo("Nenhuma peça com as facções").waitFor();
+      await p.goto(`${ENDERECO}/#perfil`);
+      await conferir("21-perfil-equipe", p.getByRole("button", { name: "Mudar seu nome" }));
       await entrar(contas.adms[nome].novato.email);
       await conferir("17-ligar-celular", p.getByLabel("De quem é o celular?"));
       await p.getByLabel("De quem é o celular?").fill(nome);
@@ -177,6 +183,8 @@ const medir = (celular) => {
       await p.goto(`${ENDERECO}/#ajustes`);
       await p.getByText("Valor por mês").waitFor();
       await conferir("12-ajustes", p.getByRole("button", { name: "Desligar celular de Ana" }));
+      await p.goto(`${ENDERECO}/#perfil`);
+      await conferir("22-perfil-administracao", p.getByText("Sem celular ligado").first());
       await contexto.close();
       console.log(`visto  ${nome}`);
     };

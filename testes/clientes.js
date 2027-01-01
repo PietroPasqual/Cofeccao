@@ -79,6 +79,11 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await adm.p.getByRole("navigation").getByRole("link", { name }).click();
       await adm.p.getByRole("heading", { level: 1, name }).waitFor();
     };
+    const perfil = async (t) => {
+      await t.p.waitForTimeout(PAUSA);
+      await t.p.getByRole("link", { name: "Perfil", exact: true }).click();
+      await t.p.getByRole("heading", { level: 1, name: "Perfil" }).waitFor();
+    };
     const naLista = (texto) => adm.p.getByRole("listitem").filter({ has: adm.p.getByRole("heading", { name: texto }) });
     const confirmar = async (name) => {
       await adm.p.waitForTimeout(PAUSA);
@@ -118,6 +123,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await adm.p.getByRole("heading", { level: 1, name: "Pedidos" }).waitFor();
     });
     await passo("na volta, a senha sozinha não abre a administração", adm, async () => {
+      await perfil(adm);
       await adm.tocar("Sair da conta");
       await entrar(adm, emailAdm);
       await adm.ver("Digite o código do celular");
@@ -398,6 +404,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await adm.campo("Código de 6 números").fill(codigoDe(chave));
       await adm.tocar("Confirmar");
       await adm.ver("Celular ligado");
+      await perfil(adm);
       await adm.tocar("Sair da conta");
       await adm.p.goto(ENDERECO);
       await entrar(adm, emailAdm);
@@ -414,6 +421,7 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       const outra = await abrir();
       await entrar(outra, emailAdm);
       await outra.campo("Código de 6 números").waitFor();
+      await perfil(adm);
       await adm.tocar("Sair da conta");
       await adm.p.goto(ENDERECO);
       await entrar(adm, emailAdm);
@@ -427,7 +435,24 @@ async function chamar(caminho, corpo, chave = SECRET_KEY) {
       await outra.campo("Senha").waitFor();
       await outra.p.context().close();
     });
+    await passo("a administração corrige o próprio nome e o de um cliente", adm, async () => {
+      await perfil(adm);
+      await adm.tocar("Mudar seu nome");
+      await adm.campo("Nome").fill(`Chefe ${marca}`);
+      await adm.tocar("Salvar nome");
+      await adm.ver("Nome salvo");
+      await adm.ver(`Chefe ${marca}`);
+      await menu("Pessoas");
+      await adm.campo("Buscar pessoa ou confecção").fill(`Bia ${marca}`);
+      await adm.p.waitForTimeout(PAUSA);
+      const nomeAntes = await adm.p.getByRole("listitem").getByRole("heading").first().textContent();
+      await adm.p.getByRole("button", { name: `Mudar nome de ${nomeAntes}`, exact: true }).click();
+      await adm.campo("Nome").fill(`${nomeAntes} Souza`);
+      await adm.tocar("Salvar nome");
+      await adm.p.getByRole("heading", { name: `${nomeAntes} Souza` }).waitFor();
+    });
     await passo("a administração troca a senha com a atual", adm, async () => {
+      await perfil(adm);
       await adm.tocar("Trocar senha");
       await adm.campo("Senha atual").fill(senha);
       await adm.campo("Senha nova").fill("quatro-palavras-bem-longas");
