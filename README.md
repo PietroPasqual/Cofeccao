@@ -149,14 +149,14 @@ O site novo está em https://alinhavo-8z6.pages.dev, no Cloudflare Pages, que n�
 | Variável `VITE_SUPABASE_URL` | `https://meqjwbkjxwarnxlogwgv.supabase.co` |
 | Variável `VITE_SUPABASE_CHAVE` | a chave que começa com `sb_publishable_`, em Project Settings, API Keys, no Supabase |
 
-3. No Supabase, em Authentication, URL Configuration, acrescente o endereço novo em Redirect URLs. Na hora da troca, coloque o mesmo endereço em Site URL
+3. No Supabase, em Authentication, URL Configuration, acrescente o endereço novo em Redirect URLs. Na hora da troca, coloque o mesmo endereço em Site URL e em `og:image`, no `app/index.html`
 4. Confira o endereço novo e só depois desligue o projeto da Vercel
 
 ## Falta para ter clientes
 
-- Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, então a confirmação está desligada na versão de teste
+- Configurar o envio de e-mail próprio e religar a confirmação de e-mail. O envio do Supabase aceita só 2 e-mails por hora, em qualquer plano, e só entrega para quem é da organização no Supabase. Até lá, a confirmação fica desligada e quem esquece a senha pede outra ao dono ou à administração
 - Cópia de segurança diária e registro de erros
-- Ligar o captcha no login
+- Ligar o captcha no login. Primeiro sobe o site com o captcha, depois liga no Supabase, senão ninguém entra
 - Mudar o site para a Cloudflare ou pagar a Vercel, que não permite uso comercial no plano gratuito
 - Passar o Supabase para o plano pago: o gratuito pausa sem uso e não tem backup para baixar
 - Tirar o `noindex` de `app/vercel.json`, para o site aparecer no Google

@@ -616,6 +616,9 @@ async function conviteDeDono() {
       await campo("E-mail").fill(email);
       await botao("Esqueci a senha").click();
       assert.equal(await campo("E-mail").inputValue(), email);
+      await p.route("**/auth/v1/recover**", (r) => r.fulfill({ status: 400, json: { code: 400, error_code: "email_address_not_authorized", msg: "Email address not authorized" } }), { times: 1 });
+      await botao("Enviar link").click();
+      await ver("Peça uma senha nova a quem criou seu acesso.");
       await botao("Enviar link").click();
       await ver("o link chega em instantes");
       let link;
